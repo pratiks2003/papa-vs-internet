@@ -58,3 +58,7 @@ p { margin: 6px 0; font-size: 15px; line-height: 1.4; }
 .err { background: #ffe8e8; color: #a82424; border-radius: 12px; padding: 12px; margin: 8px 0; font-size: 14px; }
 .busy { font-size: 13px; color: #666; padding: 4px; }
 .hint { font-size: 14px; color: #666; margin: 4px 2px; }
+.login { max-width: 420px; margin: 40px auto; }
+.lbl { display: block; font-size: 14px; font-weight: 700; color: #5b5e78; margin: 12px 0 6px; }
+.inp { display: block; width: 100%; box-sizing: border-box; margin-top: 6px; padding: 12px 14px; font-size: 17px; border: 1px solid #d6d9e6; border-radius: 12px; }
+.login .btn { width: 100%; margin-top: 16px; padding: 14px; font-size: 17px; }

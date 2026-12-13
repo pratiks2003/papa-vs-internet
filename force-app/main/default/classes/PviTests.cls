@@ -111,7 +111,7 @@ private class PviTests {
         update pb;
         PviGuard.reset();
         System.assertEquals(null, PviApi.postNext('Instagram').get('episode'));
-        PviAdminController.approve(id);
+        PviAdminController.approve(tok(), id);
         System.assertEquals(id, (Id) PviApi.postNext('Instagram').get('episode'));
         PviApi.postResult(new Map<String, Object>{ 'episode' => id, 'platform' => 'Instagram', 'ok' => true, 'external_id' => 'ig1' });
         System.assertEquals('Posted', ep(id).Status__c);
@@ -257,6 +257,40 @@ private class PviTests {
         }
     }
 
+    static String tok() {
+        if (PVI_Auth__c.getOrgDefaults() == null || PVI_Auth__c.getOrgDefaults().Hash__c == null) {
+            PviAuth.setPassword('pvi', 'test-pass');
+        }
+        return (String) PviAuth.login('pvi', 'test-pass').get('token');
+    }
+
+    @IsTest
+    static void loginTokensAndLockout() {
+        PviAuth.setPassword('PVI ', 'secret-1');
+        Map<String, Object> r = PviAdminController.login('pvi', 'secret-1');
+        System.assertEquals(true, r.get('ok'), r);
+        String t = (String) r.get('token');
+        System.assert(PviAdminController.check(t));
+        System.assert(!PviAuth.valid(t + '0'), 'tampered token must fail');
+        System.assert(!PviAuth.valid(String.valueOf(Datetime.now().addDays(-1).getTime()) + '.abc'), 'expired');
+        System.assert(!PviAuth.valid(null));
+        try {
+            PviAdminController.overview('bad');
+            System.assert(false, 'no token, no data');
+        } catch (AuraHandledException e) {
+            System.assert(true);
+        }
+        for (Integer i = 0; i < PviAuth.MAX_FAILS; i++) {
+            System.assertEquals(false, PviAdminController.login('pvi', 'wrong').get('ok'));
+        }
+        Map<String, Object> locked = PviAdminController.login('pvi', 'secret-1');
+        System.assertEquals(false, locked.get('ok'));
+        System.assert(String.valueOf(locked.get('error')).contains('Too many'), locked);
+        System.assertEquals(PviAuth.MAX_FAILS, [SELECT COUNT() FROM Login_Attempt__c WHERE Ok__c = false]);
+        PviAuth.setPassword('pvi', 'secret-2');
+        System.assert(!PviAuth.valid(t), 'new password signs every device out');
+    }
+
     @IsTest
     static void restRoutesAndAdmin() {
         RestContext.response = new RestResponse();
@@ -290,17 +324,17 @@ private class PviTests {
 
         PviLlm.generator = new Mock();
         Test.startTest();
-        Id id = PviAdminController.requestTest();
-        Map<String, Object> ov = PviAdminController.overview();
+        Id id = PviAdminController.requestTest(tok());
+        Map<String, Object> ov = PviAdminController.overview(tok());
         System.assert(ov.containsKey('health'));
-        System.assertEquals(0, PviAdminController.episodes(true, 10).size());
-        System.assertEquals(1, PviAdminController.episodes(false, 10).size());
-        System.assertEquals(id, PviAdminController.episode(id).Id);
-        PviAdminController.savePlaybook(new Map<String, Object>{ 'Paused__c' => true, 'Post_Times_IST__c' => '19:30', 'Reels_Per_Day__c' => 1 });
-        PviAdminController.hold(id, 'not funny');
-        PviAdminController.remake(id, 'make Papa sillier');
+        System.assertEquals(0, PviAdminController.episodes(tok(), true, 10).size());
+        System.assertEquals(1, PviAdminController.episodes(tok(), false, 10).size());
+        System.assertEquals(id, PviAdminController.episode(tok(), id).Id);
+        PviAdminController.savePlaybook(tok(), new Map<String, Object>{ 'Paused__c' => true, 'Post_Times_IST__c' => '19:30', 'Reels_Per_Day__c' => 1 });
+        PviAdminController.hold(tok(), id, 'not funny');
+        PviAdminController.remake(tok(), id, 'make Papa sillier');
         System.assertEquals('Writing', ep(id).Status__c);
-        System.assertEquals(0, PviAdminController.runs(5).size());
+        System.assertEquals(0, PviAdminController.runs(tok(), 5).size());
         Test.stopTest();
     }
 

@@ -6,9 +6,12 @@
   - Reel: 44.8 s, all QA checks pass, -14.2 LUFS, 3 drawn scenes.
   - Video: https://pratiks2003.github.io/papa-vs-internet/media/a03bm00002FMZQTAA5-8fabbe56/reel.mp4
   - Status **Held** on purpose: it uses the local Kokoro voices because the Gemini free quota ran out. A Kokoro reel is never posted.
-- **Admin site:** https://orgfarm-cdb89602ad-dev-ed.develop.my.site.com/pviadmin/. It's login only; sign in with the `pvi` Salesforce user. The Test tab shows Episode 1.
+- **Admin site:** https://orgfarm-cdb89602ad-dev-ed.develop.my.site.com/pviadmin/. It has its own login screen; the owner has the credentials. The Test tab shows Episode 1.
+  - Only a salted hash is stored. A signed token lasts 30 days, and every action checks it.
+  - After 5 wrong tries in 15 minutes, logins lock for 15 minutes.
+  - To change the password, run this anonymous Apex in `pvi`: `PviAuth.setPassword('<user>', '<new password>');`. It also signs out every device.
 - **Posting is OFF.** No `PVI_POSTING` variable is set, Playbook posting is disabled, and nothing has been uploaded anywhere.
-- **Tests:** 39 Python, 13 Apex, all passing.
+- **Tests:** 39 Python, 14 Apex, all passing.
 
 ## Next automatic step
 

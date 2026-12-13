@@ -2,8 +2,21 @@
     <div class="app">
         <header class="top">
             <div class="brand">PAPA <b>vs</b> INTERNET</div>
-            <button class="refresh" onclick={load} title="Refresh">↻</button>
+            <template lwc:if={loggedIn}>
+                <button class="refresh" onclick={load} title="Refresh">↻</button>
+                <button class="refresh" onclick={logout} title="Sign out">⏻</button>
+            </template>
         </header>
+        <template lwc:if={showLogin}>
+            <section class="card login">
+                <h2>Sign in</h2>
+                <label class="lbl">Username<input class="inp" data-login="u" autocomplete="username" autocapitalize="none" onkeyup={onLoginKey}></label>
+                <label class="lbl">Password<input class="inp" data-login="p" type="password" autocomplete="current-password" onkeyup={onLoginKey}></label>
+                <template lwc:if={loginError}><div class="err">{loginError}</div></template>
+                <button class="btn primary" onclick={doLogin}>Sign in</button>
+            </section>
+        </template>
+        <template lwc:if={loggedIn}>
         <nav class="tabs">
             <template for:each={tabs} for:item="t">
                 <button key={t.key} class={t.cls} data-key={t.key} onclick={selectTab}>{t.label}</button>
@@ -193,5 +206,6 @@
                 </template>
             </section>
         </template>
+    </template>
     </div>
 </template>

@@ -44,5 +44,6 @@
   - **Scripts:** at most 90 words and 10 lines; scene speakers must be drawn; unused scenes are skipped.
   - **Cards:** captions on the news and tip cards.
   - **Schedule:** daily run moved to 14:00 IST (after the Gemini quota reset).
-  - **Tests:** 39 Python, 13 Apex.
+  - **Admin site:** own login screen (hashed password, signed 30-day token, lockout); the site is public, but data needs the token.
+  - **Tests:** 39 Python, 14 Apex.
 - **2026-12-13:** Repo, secrets, YouTube OAuth, Instagram check. Character refs and stickers. Render engine. Salesforce data model, agents, REST API and schedules (12 Apex tests). Pages site for privacy and terms.

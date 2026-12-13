@@ -1,8 +1,24 @@
-/** Backend for the owner's admin site (LWR): overview, test reels, episodes, playbook, health. */
-public with sharing class PviAdminController {
+/**
+ * Backend for the owner's admin site (public LWR site with its own login).
+ * Site visitors have no data access, so this runs in system mode and every action first checks the signed
+ * login token (PviAuth.require). Without a valid token nothing is read or changed.
+ */
+public without sharing class PviAdminController {
+
+    @AuraEnabled
+    public static Map<String, Object> login(String username, String password) {
+        return PviAuth.login(username, password);
+    }
+
+    @AuraEnabled
+    public static Boolean check(String token) {
+        return PviAuth.valid(token);
+    }
+
 
     @AuraEnabled(cacheable=false)
-    public static Map<String, Object> overview() {
+    public static Map<String, Object> overview(String token) {
+        PviAuth.require(token);
         PviGuard.reset();
         Playbook__c pb = PviGuard.playbook();
         Map<String, Integer> byStatus = new Map<String, Integer>();
@@ -58,7 +74,8 @@ public with sharing class PviAdminController {
     }
 
     @AuraEnabled(cacheable=false)
-    public static List<Episode__c> episodes(Boolean testOnly, Integer lim) {
+    public static List<Episode__c> episodes(String token, Boolean testOnly, Integer lim) {
+        PviAuth.require(token);
         Integer n = lim == null ? 30 : Math.min(lim, 100);
         if (testOnly == true) {
             return [SELECT Id, Name, Status__c, Kind__c, Hook__c, Score_Overall__c, Duration__c, Video_URL__c, Cover_URL__c,
@@ -71,7 +88,8 @@ public with sharing class PviAdminController {
     }
 
     @AuraEnabled(cacheable=false)
-    public static Episode__c episode(Id id) {
+    public static Episode__c episode(String token, Id id) {
+        PviAuth.require(token);
         return [SELECT Id, Name, Status__c, Kind__c, Topic__c, Tech__c, Hook__c, Script_JSON__c, Critic_JSON__c, Fact_JSON__c,
                     Score_Funny__c, Score_Clarity__c, Score_Hook__c, Score_Overall__c, Decision__c, Decision_Reason__c,
                     Rewrite_Count__c, Render_Attempts__c, Video_URL__c, Cover_URL__c, Run_URL__c, Duration__c, Craft_Pass__c,
@@ -81,33 +99,38 @@ public with sharing class PviAdminController {
     }
 
     @AuraEnabled
-    public static void approve(Id id) {
+    public static void approve(String token, Id id) {
+        PviAuth.require(token);
         update new Episode__c(Id = id, Owner_Approved__c = true);
     }
 
     @AuraEnabled
-    public static void hold(Id id, String reason) {
+    public static void hold(String token, Id id, String reason) {
+        PviAuth.require(token);
         update new Episode__c(Id = id, Status__c = 'Held', Owner_Approved__c = false,
             Decision_Reason__c = PviJson.cut('Owner: ' + reason, 255));
     }
 
     /** Owner asks for a remake with notes: back to the writer (resets the rewrite budget for this episode). */
     @AuraEnabled
-    public static void remake(Id id, String notes) {
+    public static void remake(String token, Id id, String notes) {
+        PviAuth.require(token);
         update new Episode__c(Id = id, Status__c = 'Writing', Owner_Approved__c = false, Rewrite_Count__c = 0,
             Critic_JSON__c = null, Feedback__c = PviJson.cut('OWNER NOTES (top priority): ' + notes, 16000));
         PviApi.tick();
     }
 
     @AuraEnabled
-    public static Id requestTest() {
+    public static Id requestTest(String token) {
+        PviAuth.require(token);
         Id ep = PviFlow.plan(true);
         PviApi.tick();
         return ep;
     }
 
     @AuraEnabled
-    public static void savePlaybook(Map<String, Object> f) {
+    public static void savePlaybook(String token, Map<String, Object> f) {
+        PviAuth.require(token);
         Playbook__c pb = PviGuard.playbook();
         if (f.containsKey('Paused__c')) pb.Paused__c = (Boolean) f.get('Paused__c');
         if (f.containsKey('Posting_Enabled__c')) pb.Posting_Enabled__c = (Boolean) f.get('Posting_Enabled__c');
@@ -120,7 +143,8 @@ public with sharing class PviAdminController {
     }
 
     @AuraEnabled(cacheable=false)
-    public static List<Agent_Run__c> runs(Integer lim) {
+    public static List<Agent_Run__c> runs(String token, Integer lim) {
+        PviAuth.require(token);
         Integer n = lim == null ? 40 : Math.min(lim, 200);
         return [SELECT Id, Name, Agent__c, Status__c, Model__c, Summary__c, Error__c, Duration_Ms__c, Episode__r.Name, CreatedDate
                 FROM Agent_Run__c ORDER BY CreatedDate DESC LIMIT :n];

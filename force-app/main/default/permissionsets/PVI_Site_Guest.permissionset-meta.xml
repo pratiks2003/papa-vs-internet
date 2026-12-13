@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>PviAdminController</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>Admin site visitors: may call the admin controller only. Every action checks the signed login token.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>PVI Site Guest</label>
+</PermissionSet>

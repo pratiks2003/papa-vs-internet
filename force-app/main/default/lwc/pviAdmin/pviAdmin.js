@@ -8,6 +8,16 @@ import remake from '@salesforce/apex/PviAdminController.remake';
 import requestTest from '@salesforce/apex/PviAdminController.requestTest';
 import savePlaybook from '@salesforce/apex/PviAdminController.savePlaybook';
 import runs from '@salesforce/apex/PviAdminController.runs';
+import login from '@salesforce/apex/PviAdminController.login';
+import check from '@salesforce/apex/PviAdminController.check';
+
+const KEY = 'pviAdminToken';
+function readToken() {
+    try { return window.localStorage.getItem(KEY) || ''; } catch (e) { return ''; }
+}
+function saveToken(t) {
+    try { if (t) window.localStorage.setItem(KEY, t); else window.localStorage.removeItem(KEY); } catch (e) { /* private mode */ }
+}
 
 const TABS = [
     { key: 'today', label: 'Today' },
@@ -45,9 +55,71 @@ export default class PviAdmin extends LightningElement {
     busy = false;
     toast;
     error;
+    token = '';
+    loggedIn = false;
+    checking = true;
+    loginError;
 
-    connectedCallback() {
-        this.load();
+    async connectedCallback() {
+        this.token = readToken();
+        if (this.token) {
+            try {
+                this.loggedIn = await check({ token: this.token });
+            } catch (e) {
+                this.loggedIn = false;
+            }
+        }
+        this.checking = false;
+        if (this.loggedIn) {
+            this.load();
+        }
+    }
+
+    get showLogin() { return !this.checking && !this.loggedIn; }
+
+    async doLogin(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        const u = this.template.querySelector('input[data-login="u"]');
+        const p = this.template.querySelector('input[data-login="p"]');
+        this.loginError = undefined;
+        this.busy = true;
+        try {
+            const r = await login({ username: u ? u.value : '', password: p ? p.value : '' });
+            if (r && r.ok) {
+                this.token = r.token;
+                saveToken(r.token);
+                this.loggedIn = true;
+                if (p) p.value = '';
+                await this.load();
+            } else {
+                this.loginError = (r && r.error) || 'Login failed.';
+            }
+        } catch (err) {
+            this.loginError = (err && err.body && err.body.message) || String(err);
+        }
+        this.busy = false;
+    }
+
+    onLoginKey(e) {
+        if (e.key === 'Enter') this.doLogin();
+    }
+
+    logout() {
+        saveToken('');
+        this.token = '';
+        this.loggedIn = false;
+        this.ep = undefined;
+        this.ov = undefined;
+    }
+
+    fail(e) {
+        const msg = (e && e.body && e.body.message) || String(e);
+        if (msg.indexOf('LOGIN_REQUIRED') >= 0) {
+            this.logout();
+            this.loginError = 'Please sign in again.';
+        } else {
+            this.error = msg;
+        }
     }
 
     renderedCallback() {
@@ -80,7 +152,7 @@ export default class PviAdmin extends LightningElement {
     async load() {
         this.error = undefined;
         try {
-            const o = await overview();
+            const o = await overview({ token: this.token });
             const pb = o.playbook || {};
             const st = o.byStatus || {};
             this.ov = {
@@ -93,18 +165,18 @@ export default class PviAdmin extends LightningElement {
                 await this.loadList();
             }
             if (this.tab === 'health') {
-                this.runsList = (await runs({ lim: 60 })).map((r) => ({
+                this.runsList = (await runs({ token: this.token, lim: 60 })).map((r) => ({
                     ...r, when: fmt(r.CreatedDate), epName: r.Episode__r ? r.Episode__r.Name : '',
                     cls: 'run ' + r.Status__c, secs: r.Duration_Ms__c ? Math.round(r.Duration_Ms__c / 100) / 10 + 's' : ''
                 }));
             }
         } catch (e) {
-            this.error = (e && e.body && e.body.message) || String(e);
+            this.fail(e);
         }
     }
 
     async loadList() {
-        const rows = await episodes({ testOnly: this.tab === 'test', lim: 40 });
+        const rows = await episodes({ token: this.token, testOnly: this.tab === 'test', lim: 40 });
         this.list = rows.map((r) => ({
             ...r, when: fmt(r.CreatedDate), score: r.Score_Overall__c != null ? r.Score_Overall__c : '–',
             dur: r.Duration__c ? Math.round(r.Duration__c) + 's' : '', badge: 'badge ' + (r.Status__c || '').replace(' ', ''),
@@ -123,7 +195,7 @@ export default class PviAdmin extends LightningElement {
         const id = e.currentTarget.dataset.id;
         this.busy = true;
         try {
-            const r = await episode({ id });
+            const r = await episode({ token: this.token, id });
             const script = parse(r.Script_JSON__c) || {};
             const critic = parse(r.Critic_JSON__c) || {};
             const qa = parse(r.QA_JSON__c) || {};
@@ -145,7 +217,7 @@ export default class PviAdmin extends LightningElement {
                 voice: qa.primary_voice ? 'Gemini (primary)' : (r.Video_URL__c ? 'Kokoro (fallback: will be held)' : '')
             };
         } catch (err) {
-            this.error = (err && err.body && err.body.message) || String(err);
+            this.fail(err);
         }
         this.busy = false;
     }
@@ -160,20 +232,20 @@ export default class PviAdmin extends LightningElement {
     }
 
     async doApprove() {
-        await this.act(() => approve({ id: this.ep.Id }), 'Approved. It can be posted when posting is ON.');
+        await this.act(() => approve({ token: this.token, id: this.ep.Id }), 'Approved. It can be posted when posting is ON.');
     }
     async doHold() {
-        await this.act(() => hold({ id: this.ep.Id, reason: this.notes || 'held by owner' }), 'Held.');
+        await this.act(() => hold({ token: this.token, id: this.ep.Id, reason: this.notes || 'held by owner' }), 'Held.');
     }
     async doRemake() {
         if (!this.notes) {
             this.toast = 'Write what to change first.';
             return;
         }
-        await this.act(() => remake({ id: this.ep.Id, notes: this.notes }), 'Sent back to the writer with your notes.');
+        await this.act(() => remake({ token: this.token, id: this.ep.Id, notes: this.notes }), 'Sent back to the writer with your notes.');
     }
     async doRequestTest() {
-        await this.act(() => requestTest(), 'Test episode requested. The agents start now; the render follows on GitHub.');
+        await this.act(() => requestTest({ token: this.token }), 'Test episode requested. The agents start now; the render follows on GitHub.');
     }
 
     async act(fn, msg) {
@@ -188,7 +260,7 @@ export default class PviAdmin extends LightningElement {
                 await this.load();
             }
         } catch (e) {
-            this.error = (e && e.body && e.body.message) || String(e);
+            this.fail(e);
         }
         this.busy = false;
     }
@@ -203,7 +275,7 @@ export default class PviAdmin extends LightningElement {
         ['Paused__c', 'Posting_Enabled__c', 'Auto_Approve__c', 'Post_Times_IST__c', 'Reels_Per_Day__c', 'Goals__c', 'Audience__c'].forEach((k) => {
             if (this.pb[k] !== undefined) f[k] = this.pb[k];
         });
-        await this.act(() => savePlaybook({ f }), 'Playbook saved.');
+        await this.act(() => savePlaybook({ token: this.token, f }), 'Playbook saved.');
     }
 
     async copy(e) {
