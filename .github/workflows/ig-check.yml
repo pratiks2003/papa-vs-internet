@@ -1,0 +1,52 @@
+name: Instagram access check
+
+# Manual only. Read-only Meta calls (no posting): finds the Facebook Page and the Instagram business
+# account linked to the system user token, and prints their IDs (IDs are not secret) so the owner's
+# session can store them as repo variables FB_PAGE_ID and IG_USER_ID.
+# Rule: Meta/Instagram calls happen only from GitHub Actions. Stops at once on "API access blocked".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      META_TOKEN: ${{ secrets.META_SYSTEM_USER_TOKEN }}
+      GRAPH: https://graph.facebook.com/v27.0
+    steps:
+      - name: Look up Page and Instagram account
+        shell: python
+        run: |
+          import json, os, sys, urllib.request, urllib.parse, urllib.error
+          tok = os.environ["META_TOKEN"]
+          if not tok:
+              sys.exit("META_SYSTEM_USER_TOKEN secret is empty")
+          def get(path, **params):
+              params["access_token"] = tok
+              url = f"{os.environ['GRAPH']}/{path}?{urllib.parse.urlencode(params)}"
+              try:
+                  with urllib.request.urlopen(url, timeout=30) as r:
+                      return json.load(r)
+              except urllib.error.HTTPError as e:
+                  body = e.read().decode()[:500]
+                  if "API access blocked" in body:
+                      sys.exit("STOP: Meta says 'API access blocked'. No retries.")
+                  sys.exit(f"HTTP {e.code} on {path}: {body}")
+          me = get("me", fields="id,name")
+          print("Token belongs to:", me.get("name"), "(system user)")
+          pages = get("me/accounts", fields="id,name,instagram_business_account{id,username}").get("data", [])
+          if not pages:
+              sys.exit("No Facebook Page is assigned to this system user. Assign the Page in Business settings.")
+          found = False
+          for p in pages:
+              ig = p.get("instagram_business_account") or {}
+              print(f"PAGE  name={p['name']!r}  FB_PAGE_ID={p['id']}")
+              if ig:
+                  found = True
+                  print(f"  IG  username=@{ig.get('username')}  IG_USER_ID={ig['id']}")
+          if not found:
+              sys.exit("No Instagram business account is linked to these Pages.")
