@@ -18,6 +18,7 @@ private class PviTests {
         public String showrunnerDecision = 'approve';
         public String reviewDecision = 'ready';
         public Boolean factsOk = true;
+        public String criticOverall = '7.5';
         public Integer calls = 0;
         public String generate(String model, String prompt) {
             calls++;
@@ -34,7 +35,7 @@ private class PviTests {
                 return SCRIPT;
             }
             if (prompt.startsWith('You are the Comedy')) {
-                return '{"funny":7,"clarity":8,"hook":8,"today":7,"overall":7.5,"must_fix":["tighter punchline"],"notes":"good"}';
+                return '{"funny":7,"clarity":8,"hook":8,"today":7,"overall":' + criticOverall + ',"must_fix":["tighter punchline"],"notes":"good"}';
             }
             if (prompt.startsWith('You are the Showrunner') && prompt.contains('has been rendered')) {
                 return '{"decision":"' + reviewDecision + '","reason":"looks good"}';
@@ -124,23 +125,31 @@ private class PviTests {
         System.assertEquals(65, [SELECT Scam_Mix_Pct__c FROM Playbook__c LIMIT 1].Scam_Mix_Pct__c);
     }
 
-    @IsTest
-    static void rewriteLimitEndsInHold() {
+    static Episode__c runToRewriteLimit(String overall) {
         Mock m = new Mock();
         m.showrunnerDecision = 'rewrite';
+        m.criticOverall = overall;
         PviLlm.generator = m;
         Id id = PviFlow.plan(true);
         Test.startTest();
-        PviFlow.advance(); // scout
-        PviFlow.advance(); // fact
-        List<String> did = new List<String>();
-        for (Integer i = 0; i < 9; i++) {
-            PviFlow.Step st = PviFlow.advance(); // write, critic, showrunner x3
-            did.add(st.did + (st.note == null ? '' : '(' + st.note + ')'));
+        for (Integer i = 0; i < 11; i++) {
+            PviFlow.advance(); // scout, fact, then write, critic, showrunner x3
         }
         Test.stopTest();
-        Episode__c e = ep(id);
-        System.assertEquals('Held', e.Status__c, 'every gate needs an exit: ' + String.join(did, ', '));
+        return ep(id);
+    }
+
+    @IsTest
+    static void rewriteLimitWeakScriptIsHeld() {
+        Episode__c e = runToRewriteLimit('5');
+        System.assertEquals('Held', e.Status__c, 'every gate needs an exit: ' + e.Log__c);
+        System.assertEquals(2, e.Rewrite_Count__c);
+    }
+
+    @IsTest
+    static void rewriteLimitGoodScriptShips() {
+        Episode__c e = runToRewriteLimit('7.5');
+        System.assertEquals('Approved', e.Status__c, 'polish notes must not block a good script: ' + e.Log__c);
         System.assertEquals(2, e.Rewrite_Count__c);
     }
 

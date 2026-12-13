@@ -153,7 +153,9 @@ public with sharing class PviAgents {
             + '- approve: render it.\n- rewrite: send it back with specific notes (only if rewrites_left > 0 and the fix is clear).\n'
             + '- hold: not good enough and not fixable now (explain); the owner will see it.\n- reject: facts unsafe.\n'
             + 'Calibrate on history, not on an ideal: a script at or above recent typical scores with facts_ok should usually be '
-            + 'approved. Structural problems listed below must be fixed (rewrite) if rewrites remain.\n\n'
+            + 'approved. Structural problems listed below must be fixed (rewrite) if rewrites remain.\n'
+            + 'The critic\'s must_fix list is polish, not a blocker. When rewrites_left is 0, approve unless the script is false, '
+            + 'unsafe, confusing for parents or clearly below recent scores; a missed polish note is never a reason to hold.\n\n'
             + 'EVIDENCE\nfacts_ok: ' + ep.Fact_OK__c + ' (kind: ' + ep.Kind__c + ')\ncritic: ' + JSON.serialize(critic)
             + '\nstructural problems: ' + JSON.serialize(problems) + '\nrewrites_left: ' + rewritesLeft + '\n' + scoreHistory()
             + '\n\nPLAYBOOK\n' + playbookText() + '\n\nLESSONS\n' + lessons('Showrunner')

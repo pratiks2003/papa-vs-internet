@@ -228,8 +228,11 @@ public with sharing class PviFlow {
         String d = PviJson.pick(PviJson.str(r.json, 'decision', ''), new Set<String>{ 'approve', 'rewrite', 'hold', 'reject' }, 'hold');
         String reason = PviJson.str(r.json, 'reason', '');
         if (d == 'rewrite' && left == 0) {
-            d = 'hold';
-            reason = 'rewrite limit reached: ' + reason;
+            // it wanted polish, not a block: ship a good, fact-checked script rather than miss the day
+            Decimal overall = PviJson.num(critic, 'overall', 0);
+            Boolean shippable = ep.Fact_OK__c && problems.isEmpty() && overall >= 7;
+            d = shippable ? 'approve' : 'hold';
+            reason = (shippable ? 'rewrite limit reached, good enough (' + overall + '/10): ' : 'rewrite limit reached: ') + reason;
         }
         if (d == 'approve' && !problems.isEmpty()) {
             d = left > 0 ? 'rewrite' : 'hold';
