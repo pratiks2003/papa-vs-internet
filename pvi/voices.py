@@ -58,10 +58,15 @@ class GeminiQuota(RuntimeError):
 
 
 def style_prompt(who: str, emotion: Optional[str], text: str, cast: Dict[str, Dict[str, object]]) -> str:
-    persona = cast.get(who, DEFAULTS["narrator"]).get("persona", "")
-    mood = emotion if emotion and emotion != "neutral" else "natural"
-    return (f"Read this line in Indian English with a natural Indian accent, as {persona}. "
-            f"Tone: {mood}. Say only the line:\n{text}")
+    """Short 'Say ...: text' form (Google's documented TTS style). Long instructions get read aloud."""
+    mood = emotion if emotion and emotion not in ("neutral", "natural") else ""
+    return f"Say {mood + ', ' if mood else ''}in an Indian English accent: {text}"
+
+
+def max_seconds(text: str) -> float:
+    """Generous ceiling for how long a line can take to say; longer audio means the model read extra words."""
+    words = max(1, len(text.split()))
+    return 2.0 + words * 0.75
 
 
 class GeminiTTS:
@@ -152,8 +157,14 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
         audio, used = None, None
         if engine == "auto" and gemini and not gem_broken:
             try:
-                audio = gemini.speak(style_prompt(who, ln.get("emotion"), text, cast), str(v["gemini"]))
-                used = "gemini"
+                for attempt, prompt in enumerate((style_prompt(who, ln.get("emotion"), text, cast), text)):
+                    cand = trim(gemini.speak(prompt, str(v["gemini"])))
+                    secs = len(cand) / SR
+                    if secs <= max_seconds(text):
+                        audio, used = cand, "gemini"
+                        break
+                    notes.append(f"line {i}: Gemini audio {secs:.1f}s too long for {len(text.split())} words"
+                                 f"{'; retrying plain' if attempt == 0 else '; using Kokoro'}")
             except GeminiQuota as e:
                 notes.append(f"line {i}: Gemini failed ({str(e)[:160]}); using Kokoro")
                 gem_broken = True       # circuit breaker: don't retry Gemini for the rest of this episode

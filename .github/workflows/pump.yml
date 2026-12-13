@@ -49,3 +49,13 @@ jobs:
       - name: Pump
         if: steps.check.outputs.busy == 'true'
         run: python -m pvi.factory pump
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.check.outputs.busy == 'true'
+        with:
+          name: episode-work
+          path: |
+            work/episodes/*/result.json
+            work/episodes/*/timeline.json
+            work/episodes/*/cover.jpg
+          retention-days: 14
+          if-no-files-found: ignore

@@ -138,3 +138,32 @@ class PublisherTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VoiceLengthGuardTests(unittest.TestCase):
+    def test_overlong_gemini_audio_retries_plain_then_falls_back(self):
+        import tempfile
+        import numpy as np
+        from pvi import voices
+        prompts = []
+
+        class FakeGemini:
+            def speak(self, prompt, voice):
+                prompts.append(prompt)
+                return np.full(voices.SR * 20, 0.3, dtype=np.float32)   # 20 s for a 5-word line
+
+        class FakeKokoro:
+            def speak(self, text, voice, speed=1.0):
+                return np.full(voices.SR * 2, 0.3, dtype=np.float32)
+        with tempfile.TemporaryDirectory() as d:
+            vr = voices.synthesize([{"who": "papa", "text": "Arre, what is this banner?"}], d,
+                                   gemini=FakeGemini(), kokoro=FakeKokoro())
+        self.assertEqual(vr.engines, ["kokoro"])
+        self.assertEqual(len(prompts), 2)
+        self.assertEqual(prompts[1], "Arre, what is this banner?")
+        self.assertTrue(vr.fallback_used)
+
+    def test_style_prompt_is_short(self):
+        from pvi import voices
+        p = voices.style_prompt("papa", "angry", "Who is this?", {})
+        self.assertEqual(p, "Say angry, in an Indian English accent: Who is this?")

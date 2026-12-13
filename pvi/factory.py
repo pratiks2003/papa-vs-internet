@@ -126,6 +126,8 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
         except Exception:  # noqa: BLE001
             pass
     if not res.get("ok"):
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "result.json").write_text(json.dumps(res, ensure_ascii=False, indent=1, default=str))
         sf.post("render/result", {"episode": ep, "ok": False, "stage": res.get("stage"), "issues": res.get("issues"),
                                   "run_url": run_url})
         log(f"script rejected at {res.get('stage')}: {res.get('issues')}")

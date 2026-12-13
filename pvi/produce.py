@@ -92,6 +92,10 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
     lines = scriptmod.all_lines(s)
     vr = voices.synthesize(lines, out / "voice", cast=cast_voices, engine=opts.voice_engine)
     durs = vr.durations
+    for n in vr.notes:
+        log(n)
+    log("voices: " + ", ".join(f"{w.get('who')}:{e}:{d:.1f}s" for w, e, d in zip(lines, vr.engines, durs))
+        + f" (total {sum(durs):.1f}s)")
     tl = director.build(s, durs)
     fit = director.fit_report(tl)
     if fit["speed_needed"] > 1.0:
@@ -104,7 +108,7 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
         else:
             return {"ok": False, "stage": "fit", "issues": [f"script too long: {fit['duration']:.1f}s needs x{factor:.2f}"
                                                            " speed-up; shorten it"], "fit": fit,
-                    "voice_engines": vr.engines}
+                    "voice_engines": vr.engines, "voice_durations": durs, "voice_notes": vr.notes}
     page = render.prepare(tl, out / "page", scenes_dir=scenes)
     silent = out / "silent.mp4"
     cover = out / "cover.jpg"
