@@ -230,6 +230,13 @@ private class PviTests {
         System.assert(String.join(errs, ' ').contains('hook too long'));
         System.assert(String.join(errs, ' ').contains('at least 5 beats'));
         System.assert(PviValidator.validate(null).size() == 1);
+
+        // a speaker missing from the drawn scene, and a scene nobody uses
+        String bad = SCRIPT.replace('{"who":"mummy","text":"Nobody pays', '{"who":"bua","text":"Nobody pays')
+            .replace('"scenes":[', '"scenes":[{"id":"s9","characters":["bua"],"action":"{bua} waves"},');
+        String all = String.join(PviValidator.validate((Map<String, Object>) JSON.deserializeUntyped(bad)), ' ');
+        System.assert(all.contains('bua speaks but is not drawn in scene s2'), all);
+        System.assert(all.contains('scene s9 is never used'), all);
     }
 
     @IsTest

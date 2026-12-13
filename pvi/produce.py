@@ -33,7 +33,12 @@ def draw_scenes(s: Dict[str, Any], out: Path, client: ImageClient, log: Callable
     """Draw each scene with only its characters' refs. Returns {scene_id: "ok"|"blocked"|"failed"|"budget"}."""
     status = {}
     seed = seed_of(s)
+    used = {b.get("scene") for b in s.get("beats", []) if b.get("c") in ("hook", "scene")}
     for sc in s.get("scenes", []):
+        if sc["id"] not in used:
+            status[sc["id"]] = "unused"
+            log(f"scene {sc['id']} not used by any beat: not drawn")
+            continue
         dst = out / f"{sc['id']}.png"
         if dst.exists():
             status[sc["id"]] = "ok"
@@ -118,7 +123,7 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
     final = out / "reel.mp4"
     mux(silent, wav, final)
     q = check(final, rr, vr.engines, fit, mx["speech_ratio"])
-    if any(v != "ok" for v in status.values()):
+    if any(v not in ("ok", "unused") for v in status.values()):
         q["issues"].append(f"scenes not drawn: {status}")
         if not any(v == "ok" for v in status.values()):
             q["craft_pass"] = False

@@ -277,7 +277,7 @@ const beats = TL.beats.map((b, i) => {
 });
 const cap = document.getElementById('cap'), red = document.getElementById('red'), stamp = document.getElementById('stamp'),
   circ = document.getElementById('circ'), flash = document.getElementById('flash'), spk = document.getElementById('spk');
-const NO_CAP = new Set(['hook', 'news', 'tip', 'explain_title']);
+const NO_CAP = new Set(['hook', 'explain_title']);
 let lastSpk = '';
 
 window.renderAt = (t) => {
@@ -323,7 +323,7 @@ window.renderAt = (t) => {
     cap.innerHTML = (who ? `<div class="who" style="background:${col};transform:scale(${k.toFixed(3)})">${esc(who)}</div>` : '')
       + `<div class="t">${words.map((w, j) => `<span class="w${j < lit ? ' on' : ''}">${esc(w)}</span>`).join(' ')}</div>`;
   }
-  const showSpk = speaking && speaking.sticker_src && !['hook', 'scene', 'news', 'tip', 'explain_title'].includes(b.c);
+  const showSpk = speaking && speaking.sticker_src && !['hook', 'scene', 'explain_title'].includes(b.c);
   spk.style.display = showSpk ? 'block' : 'none';
   cap.style.left = showSpk ? '250px' : '60px'; cap.style.right = showSpk ? '40px' : '60px';
   if (showSpk) {

@@ -116,6 +116,7 @@ public with sharing class PviAgents {
             + 'least twice; they understand the technology like Papa finally does; they remember ONE rule; they want to send it '
             + 'to their parents. It must feel like TODAY (real dated case). Indian English with light, natural Hinglish.\n\n'
             + 'CAST\n' + cast() + '\n\nHARD RULES\n- 70-90 spoken words in total (35-45 s at our voices\' real pace). At most 10 spoken lines, each <= 16 words; merge short reactions.\n'
+            + '- In a scene beat, every family member who speaks must be in that scene\'s characters. Use every scene you define.\n'
             + '- Order: hook -> the scam on a phone screen (chat/sms/call/upi/website/email/notifications/split) -> the freeze '
             + '(fx stop@k + circle@k on the *key word*) -> explain_title (hold 1.3) -> explain (Chintu\'s everyday comparison; '
             + 'optional diagram) -> Papa\'s funny wrong conclusion and Mummy\'s punchline (scene beat, fx punch on her line) -> '

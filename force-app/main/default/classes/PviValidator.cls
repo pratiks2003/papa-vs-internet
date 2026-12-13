@@ -12,6 +12,7 @@ public with sharing class PviValidator {
     };
     public static final Integer MAX_WORDS = 90;
     public static final Integer MAX_LINES = 10;
+    static final Set<String> CAST_KEYS = new Set<String>{ 'papa', 'mummy', 'chintu', 'bua' };
 
     public static List<String> validate(Map<String, Object> s) {
         List<String> e = new List<String>();
@@ -30,6 +31,8 @@ public with sharing class PviValidator {
             e.add('hook too long (' + hook.length() + ' chars, max 48)');
         }
         Set<String> sceneIds = new Set<String>();
+        Map<String, Set<String>> sceneCast = new Map<String, Set<String>>();
+        Set<String> usedScenes = new Set<String>();
         List<Object> scenes = PviJson.arr(s, 'scenes');
         if (scenes.size() > 6) {
             e.add('too many scenes (max 6)');
@@ -41,7 +44,10 @@ public with sharing class PviValidator {
                 continue;
             }
             sceneIds.add(PviJson.str(sc, 'id', ''));
+            Set<String> castHere = new Set<String>();
+            sceneCast.put(PviJson.str(sc, 'id', ''), castHere);
             for (Object c : PviJson.arr(sc, 'characters')) {
+                castHere.add(String.valueOf(c));
                 if (!PviJson.str(sc, 'action', '').contains('{' + String.valueOf(c) + '}')) {
                     e.add('scene ' + PviJson.str(sc, 'id', '') + ': action must mention {' + c + '}');
                 }
@@ -75,6 +81,18 @@ public with sharing class PviValidator {
                 e.add('beat ' + i + ': scene not defined');
             }
             List<Object> lines = PviJson.arr(b, 'lines');
+            String sid = PviJson.str(b, 'scene', '');
+            if (c == 'hook' || c == 'scene') {
+                usedScenes.add(sid);
+            }
+            if (c == 'scene' && sceneCast.containsKey(sid)) {
+                for (Object lo : lines) {
+                    String who = lo instanceof Map<String, Object> ? PviJson.str((Map<String, Object>) lo, 'who', '') : '';
+                    if (CAST_KEYS.contains(who) && !sceneCast.get(sid).contains(who)) {
+                        e.add('beat ' + i + ': ' + who + ' speaks but is not drawn in scene ' + sid + ' (add them to its characters or move the line)');
+                    }
+                }
+            }
             if (lines.isEmpty() && b.get('hold') == null) {
                 e.add('beat ' + i + ' (' + c + '): needs lines or hold');
             }
@@ -100,6 +118,11 @@ public with sharing class PviValidator {
                 }
             }
             i++;
+        }
+        for (String sid : sceneIds) {
+            if (!usedScenes.contains(sid)) {
+                e.add('scene ' + sid + ' is never used: remove it (every scene costs image budget)');
+            }
         }
         if (lineCount > MAX_LINES) {
             e.add('too many spoken lines (' + lineCount + ', max ' + MAX_LINES + '): merge short reactions');
