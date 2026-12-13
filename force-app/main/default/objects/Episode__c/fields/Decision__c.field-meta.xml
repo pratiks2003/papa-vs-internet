@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision__c</fullName>
+    <label>Showrunner Decision</label>
+    <type>Picklist</type>
+    <valueSet><restricted>true</restricted><valueSetDefinition><sorted>false</sorted><value><fullName>approve</fullName><default>false</default><label>approve</label></value><value><fullName>rewrite</fullName><default>false</default><label>rewrite</label></value><value><fullName>hold</fullName><default>false</default><label>hold</label></value><value><fullName>reject</fullName><default>false</default><label>reject</label></value><value><fullName>rerender</fullName><default>false</default><label>rerender</label></value><value><fullName>ready</fullName><default>false</default><label>ready</label></value></valueSetDefinition></valueSet>
+</CustomField>

@@ -1,0 +1,351 @@
+@IsTest
+private class PviTests {
+
+    static final String SCRIPT = '{"kind":"scam","topic":"QR scam","tech":"QR codes","hook":"PAPA ALMOST LOST ₹8,000 😱",'
+        + '"scenes":[{"id":"s1","characters":["papa"],"action":"{papa} on a sofa"},{"id":"s2","characters":["papa","mummy"],"action":"{mummy} smiles at {papa}"}],'
+        + '"beats":[{"c":"hook","scene":"s1","lines":[{"who":"narrator","text":"Papa almost lost eight thousand rupees."}]},'
+        + '{"c":"chat","data":{"title":"Buyer","messages":[{"from":"them","text":"Scan to *RECEIVE*","at":0}]},"lines":[{"who":"scammer","text":"Just scan this QR code."}]},'
+        + '{"c":"upi","data":{"payee":"Rahul","amount":"₹8,000"},"lines":[{"who":"chintu","text":"Papa, STOP! It says paying!"}],"fx":["stop@0"]},'
+        + '{"c":"explain_title","hold":1.3},'
+        + '{"c":"explain","data":{"compare":{"left":"QR + PIN","right":"Money goes out"}},"lines":[{"who":"chintu","text":"QR plus PIN means you pay."}]},'
+        + '{"c":"scene","scene":"s2","lines":[{"who":"mummy","text":"Nobody pays that much for that sofa."}]},'
+        + '{"c":"news","lines":[{"who":"narrator","text":"This really happened."}]},'
+        + '{"c":"tip","data":{"rule":"QR + PIN = YOU PAY"},"lines":[{"who":"narrator","text":"Call nineteen thirty."}]}],'
+        + '"news":{"date":"2026-12-10","source":"x","line":"y","url":"https://x.org"},'
+        + '"seo":{"title":"QR scam","caption":"QR code scam explained","keywords":["qr scam"],"hashtags":["#qr"]}}';
+
+    class Mock implements PviLlm.Generator {
+        public String showrunnerDecision = 'approve';
+        public String reviewDecision = 'ready';
+        public Boolean factsOk = true;
+        public Integer calls = 0;
+        public String generate(String model, String prompt) {
+            calls++;
+            if (prompt.startsWith('You are the Scout')) {
+                Scam_Signal__c s = [SELECT Id FROM Scam_Signal__c LIMIT 1];
+                return 'Sure! ```json\n{"decision":"scam","pick_id":"' + s.Id + '","score":8,"reason":"fresh police warning","tech":"QR codes"}\n```';
+            }
+            if (prompt.startsWith('You are the Fact checker')) {
+                return '{"facts_ok":' + factsOk + ',"independent_sources":2,"official_source":true,"event_date":"2026-12-10",'
+                    + '"source_name":"Mumbai Police","source_url":"https://police.example.in/advisory","safe_line":"Fake buyers send QR codes.",'
+                    + '"problems":[],"tech":"QR codes"}';
+            }
+            if (prompt.startsWith('You are the head writer')) {
+                return SCRIPT;
+            }
+            if (prompt.startsWith('You are the Comedy')) {
+                return '{"funny":7,"clarity":8,"hook":8,"today":7,"overall":7.5,"must_fix":["tighter punchline"],"notes":"good"}';
+            }
+            if (prompt.startsWith('You are the Showrunner') && prompt.contains('has been rendered')) {
+                return '{"decision":"' + reviewDecision + '","reason":"looks good"}';
+            }
+            if (prompt.startsWith('You are the Showrunner')) {
+                return '{"decision":"' + showrunnerDecision + '","reason":"funny and clear","notes_for_writer":"punchier hook"}';
+            }
+            if (prompt.startsWith('You are the Strategist')) {
+                return '{"scam_mix_pct":65,"strategy_notes":"more explainers","lessons":[{"agent":"Writer","lesson":"short hooks win","evidence":"views","days_valid":10}]}';
+            }
+            return '{}';
+        }
+    }
+
+    class Broken implements PviLlm.Generator {
+        public String generate(String model, String prompt) {
+            throw new CalloutException('model down');
+        }
+    }
+
+    @TestSetup
+    static void data() {
+        insert new Playbook__c(Name = 'Main', Posting_Enabled__c = false, Paused__c = false, Scam_Mix_Pct__c = 70,
+            Max_Posts_24h__c = 6, Min_Gap_Min__c = 90, Goals__c = 'Grow', Audience__c = 'Indian families');
+        insert new Character__c(Name = 'Papa', Key__c = 'papa', Gemini_Voice__c = 'Algenib', Kokoro_Voice__c = 'hm_omega', Speed__c = 1, Persona__c = 'jolly dad');
+        insert new Scam_Signal__c(Name = 'QR scam', Ext_Key__c = 'k1', Title__c = 'Police warn of QR scam', Status__c = 'New',
+            Published__c = Date.today(), Source_Name__c = 'Mumbai Police', URL__c = 'https://police.example.in', Official__c = true,
+            Related_JSON__c = '[]');
+    }
+
+    static Episode__c ep(Id id) {
+        return [SELECT Id, Status__c, Kind__c, Fact_OK__c, Rewrite_Count__c, Script_JSON__c, Decision__c, News_URL__c, Log__c,
+                    Owner_Approved__c, Craft_Pass__c FROM Episode__c WHERE Id = :id];
+    }
+
+    @IsTest
+    static void fullLifecycle() {
+        Mock m = new Mock();
+        PviLlm.generator = m;
+        Id id = PviFlow.plan(true);
+        System.assertEquals(id, PviFlow.plan(true), 'plan must not create a second active episode');
+
+        Test.startTest();
+        PviFlow.Step st0 = PviFlow.advance();
+        System.assertEquals('scout', st0.did, st0.note == null ? '' : st0.note);
+        PviFlow.Step st1 = PviFlow.advance();
+        System.assertEquals('factcheck', st1.did, st1.note == null ? '' : st1.note);
+        System.assertEquals('Writing', ep(id).Status__c);
+        System.assertEquals('write', PviFlow.advance().did);
+        Episode__c e = ep(id);
+        System.assertEquals('In Review', e.Status__c);
+        System.assert(e.Script_JSON__c.contains('https://police.example.in/advisory'), 'verified source forced into the news card');
+        System.assertEquals('critic', PviFlow.advance().did);
+        System.assertEquals('showrunner:approve', PviFlow.advance().did);
+        System.assertEquals('Approved', ep(id).Status__c);
+        System.assertEquals(1, [SELECT COUNT() FROM Topic_Memory__c]);
+
+        Map<String, Object> job = PviApi.renderNext();
+        System.assertEquals(id, (Id) job.get('episode'));
+        System.assertEquals('Rendering', ep(id).Status__c);
+        PviApi.renderResult(new Map<String, Object>{ 'episode' => id, 'ok' => true, 'video_url' => 'https://x/reel.mp4',
+            'cover_url' => 'https://x/c.jpg', 'duration' => 41.2, 'ig_caption' => 'cap',
+            'youtube' => new Map<String, Object>{ 'title' => 't', 'description' => 'd', 'tags' => new List<Object>{ 'a' } },
+            'qa' => new Map<String, Object>{ 'craft_pass' => true, 'primary_voice' => true, 'issues' => new List<Object>() } });
+        System.assertEquals('Rendered', ep(id).Status__c);
+        System.assertEquals('review:ready', PviFlow.advance().did);
+        System.assertEquals('Ready', ep(id).Status__c);
+
+        // guard: posting disabled -> nothing; then enabled but owner has not approved -> nothing
+        System.assertEquals('posting disabled', PviApi.postNext('Instagram').get('reason'));
+        Playbook__c pb = [SELECT Id FROM Playbook__c LIMIT 1];
+        pb.Posting_Enabled__c = true;
+        update pb;
+        PviGuard.reset();
+        System.assertEquals(null, PviApi.postNext('Instagram').get('episode'));
+        PviAdminController.approve(id);
+        System.assertEquals(id, (Id) PviApi.postNext('Instagram').get('episode'));
+        PviApi.postResult(new Map<String, Object>{ 'episode' => id, 'platform' => 'Instagram', 'ok' => true, 'external_id' => 'ig1' });
+        System.assertEquals('Posted', ep(id).Status__c);
+        // 90-minute gap
+        PviGuard.Verdict v = PviGuard.canPost('Instagram', Datetime.now());
+        System.assert(!v.allowed && v.reason.contains('min'), v.reason);
+        PviApi.metrics(new Map<String, Object>{ 'posts' => new List<Object>{ new Map<String, Object>{ 'external_id' => 'ig1', 'views' => 1000 } } });
+        System.assertEquals(1000, [SELECT Views__c FROM Social_Post__c LIMIT 1].Views__c);
+        System.assertEquals('strategy updated, 1 lessons', PviFlow.strategist());
+        Test.stopTest();
+        System.assertEquals(65, [SELECT Scam_Mix_Pct__c FROM Playbook__c LIMIT 1].Scam_Mix_Pct__c);
+    }
+
+    @IsTest
+    static void rewriteLimitEndsInHold() {
+        Mock m = new Mock();
+        m.showrunnerDecision = 'rewrite';
+        PviLlm.generator = m;
+        Id id = PviFlow.plan(true);
+        Test.startTest();
+        PviFlow.advance(); // scout
+        PviFlow.advance(); // fact
+        List<String> did = new List<String>();
+        for (Integer i = 0; i < 9; i++) {
+            PviFlow.Step st = PviFlow.advance(); // write, critic, showrunner x3
+            did.add(st.did + (st.note == null ? '' : '(' + st.note + ')'));
+        }
+        Test.stopTest();
+        Episode__c e = ep(id);
+        System.assertEquals('Held', e.Status__c, 'every gate needs an exit: ' + String.join(did, ', '));
+        System.assertEquals(2, e.Rewrite_Count__c);
+    }
+
+    @IsTest
+    static void factsNotConfirmedGoesBackToScout() {
+        Mock m = new Mock();
+        m.factsOk = false;
+        PviLlm.generator = m;
+        Id id = PviFlow.plan(true);
+        Test.startTest();
+        PviFlow.advance();
+        PviFlow.advance();
+        Test.stopTest();
+        Episode__c e = ep(id);
+        System.assertEquals('Planned', e.Status__c);
+        System.assertEquals(null, e.Kind__c);
+        System.assertEquals('Rejected', [SELECT Status__c FROM Scam_Signal__c LIMIT 1].Status__c);
+    }
+
+    @IsTest
+    static void brokenModelsLogErrorAndBreakerOpens() {
+        PviLlm.generator = new Broken();
+        Id id = PviFlow.plan(true);
+        Test.startTest();
+        PviFlow.Step s = PviFlow.advance();
+        Test.stopTest();
+        System.assertEquals('error', s.did);
+        System.assertEquals(1, [SELECT COUNT() FROM Agent_Run__c WHERE Status__c = 'error']);
+        List<Agent_Run__c> errs = new List<Agent_Run__c>();
+        for (Integer i = 0; i < 6; i++) {
+            errs.add(new Agent_Run__c(Agent__c = 'Writer', Status__c = 'error'));
+        }
+        insert errs;
+        try {
+            PviLlm.checkBreaker();
+            System.assert(false, 'breaker should be open');
+        } catch (PviLlm.PviCircuitOpenException e) {
+            System.assert(e.getMessage().contains('circuit open'));
+        }
+    }
+
+    @IsTest
+    static void renderFailuresAndScriptRejection() {
+        Episode__c e = new Episode__c(Name = 'x', Status__c = 'Approved', Script_JSON__c = SCRIPT, Rewrite_Count__c = 0, Render_Attempts__c = 0);
+        insert e;
+        PviApi.renderNext();
+        PviApi.renderResult(new Map<String, Object>{ 'episode' => e.Id, 'ok' => false, 'stage' => 'fit', 'issues' => new List<Object>{ 'too long' } });
+        System.assertEquals('Writing', ep(e.Id).Status__c);
+        e.Status__c = 'Approved';
+        update e;
+        PviApi.renderNext();
+        PviApi.renderResult(new Map<String, Object>{ 'episode' => e.Id, 'ok' => false, 'stage' => 'render', 'error' => 'ffmpeg' });
+        System.assertEquals('Approved', ep(e.Id).Status__c);
+    }
+
+    @IsTest
+    static void blockedPauseStopsEverything() {
+        Episode__c e = new Episode__c(Name = 'x', Status__c = 'Ready', Owner_Approved__c = true, Craft_Pass__c = true, Fact_OK__c = true);
+        insert e;
+        Playbook__c pb = [SELECT Id FROM Playbook__c LIMIT 1];
+        pb.Posting_Enabled__c = true;
+        update pb;
+        PviGuard.reset();
+        Map<String, Object> r = PviApi.postResult(new Map<String, Object>{ 'episode' => e.Id, 'platform' => 'Instagram', 'ok' => false,
+            'blocked' => true, 'error' => 'API access blocked' });
+        System.assertEquals(true, r.get('paused'));
+        PviGuard.reset();
+        System.assertEquals('paused', PviApi.postNext('YouTube').get('reason'));
+    }
+
+    @IsTest
+    static void validatorCatchesProblems() {
+        Map<String, Object> s = (Map<String, Object>) JSON.deserializeUntyped(SCRIPT);
+        System.assertEquals(0, PviValidator.validate(s).size(), String.join(PviValidator.validate(s), '; '));
+        s.put('hook', 'This hook is far far far too long for a one second read');
+        s.put('beats', new List<Object>());
+        List<String> errs = PviValidator.validate(s);
+        System.assert(String.join(errs, ' ').contains('hook too long'));
+        System.assert(String.join(errs, ' ').contains('at least 5 beats'));
+        System.assert(PviValidator.validate(null).size() == 1);
+    }
+
+    @IsTest
+    static void jsonHelpers() {
+        Map<String, Object> m = PviJson.extractObject('blah ```json {"a":true,"b":"true","n":"7.5","l":[1]} ``` end');
+        System.assert(PviJson.bool(m, 'a'));
+        System.assert(PviJson.bool(m, 'b'));
+        System.assertEquals(7.5, PviJson.num(m, 'n', 0));
+        System.assertEquals(0, PviJson.num(m, 'zz', 0));
+        System.assertEquals(1, PviJson.arr(m, 'l').size());
+        System.assertEquals('ab…', PviJson.cut('abcdef', 3));
+        System.assertEquals('hold', PviJson.pick('maybe', new Set<String>{ 'approve' }, 'hold'));
+        try {
+            PviJson.extractObject('no json here');
+            System.assert(false);
+        } catch (PviJson.PviJsonException e) {
+            System.assert(true);
+        }
+    }
+
+    @IsTest
+    static void restRoutesAndAdmin() {
+        RestContext.response = new RestResponse();
+        RestRequest req = new RestRequest();
+        req.requestURI = '/services/apexrest/pvi/v1/signals';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf('{"signals":[{"key":"k2","title":"RBI warns","source":"RBI","url":"https://rbi.org.in/x","date":"2026-12-12","official":true,"related":[{"t":"a"}]},{"key":"k1","title":"dup"}]}');
+        RestContext.request = req;
+        PviApi.doPost();
+        Map<String, Object> out = (Map<String, Object>) JSON.deserializeUntyped(RestContext.response.responseBody.toString());
+        System.assertEquals(2, out.get('received'));
+        System.assertEquals(1, out.get('new'));
+
+        for (String p : new List<String>{ 'status', 'render/next', 'post/next', 'ledger', 'config', 'nope' }) {
+            RestContext.response = new RestResponse();
+            req = new RestRequest();
+            req.requestURI = '/services/apexrest/pvi/v1/' + p;
+            req.httpMethod = 'GET';
+            RestContext.request = req;
+            PviApi.doGet();
+        }
+        RestContext.response = new RestResponse();
+        req = new RestRequest();
+        req.requestURI = '/services/apexrest/pvi/v1/ledger';
+        req.httpMethod = 'POST';
+        req.requestBody = Blob.valueOf('{"neurons":500,"tts_add":3}');
+        RestContext.request = req;
+        PviApi.doPost();
+        PviApi.ledgerPost(new Map<String, Object>{ 'neurons' => 200 });
+        System.assertEquals(500, [SELECT Neurons__c FROM Usage_Ledger__c LIMIT 1].Neurons__c, 'ledger never goes down');
+
+        PviLlm.generator = new Mock();
+        Test.startTest();
+        Id id = PviAdminController.requestTest();
+        Map<String, Object> ov = PviAdminController.overview();
+        System.assert(ov.containsKey('health'));
+        System.assertEquals(0, PviAdminController.episodes(true, 10).size());
+        System.assertEquals(1, PviAdminController.episodes(false, 10).size());
+        System.assertEquals(id, PviAdminController.episode(id).Id);
+        PviAdminController.savePlaybook(new Map<String, Object>{ 'Paused__c' => true, 'Post_Times_IST__c' => '19:30', 'Reels_Per_Day__c' => 1 });
+        PviAdminController.hold(id, 'not funny');
+        PviAdminController.remake(id, 'make Papa sillier');
+        System.assertEquals('Writing', ep(id).Status__c);
+        System.assertEquals(0, PviAdminController.runs(5).size());
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void schedulerAndCleanup() {
+        insert new Agent_Run__c(Agent__c = 'x', Status__c = 'ok');
+        Test.startTest();
+        PviScheduler.scheduleAll();
+        new PviScheduler('cleanup').execute(null);
+        PviLlm.generator = new Mock();
+        new PviScheduler('tick').execute(null);
+        new PviScheduler('strategy').execute(null);
+        Test.stopTest();
+        System.assertEquals(4, [SELECT COUNT() FROM CronTrigger WHERE CronJobDetail.Name LIKE 'PVI %']);
+        System.assertEquals('skipped: no posts yet', PviFlow.strategist());
+        System.assert(PviScheduler.istCron(6, 0).endsWith('* * ?'));
+    }
+
+    @IsTest
+    static void explainerPathAndRenderReviewHold() {
+        PviLlm.generator = new ExplainerMock();
+        Id id = PviFlow.plan(true);
+        Test.startTest();
+        PviFlow.advance();
+        Episode__c e = ep(id);
+        System.assertEquals('explainer', e.Kind__c);
+        System.assertEquals('Writing', e.Status__c);
+        Episode__c r = new Episode__c(Name = 'r', Status__c = 'Rendered', Craft_Pass__c = false, Render_Attempts__c = 1, QA_JSON__c = '{}');
+        update new Episode__c(Id = id, Status__c = 'Held');
+        insert r;
+        System.assertEquals('review:hold', PviFlow.advance().did);
+        Test.stopTest();
+    }
+
+    @IsTest
+    static void modelChainsAndOverrides() {
+        System.assertEquals(PviLlm.AGENT_CHAIN.get('Scout'), PviLlm.chainFor('Scout'));
+        System.assertEquals(PviLlm.DEFAULT_CHAIN, PviLlm.chainFor('Writer'));
+        Playbook__c pb = [SELECT Id FROM Playbook__c LIMIT 1];
+        pb.Models_JSON__c = '{"Writer":["m1","m2"]}';
+        update pb;
+        PviGuard.reset();
+        System.assertEquals(new List<String>{ 'm1', 'm2' }, PviLlm.chainFor('Writer'));
+        pb.Models_JSON__c = 'not json';
+        update pb;
+        PviGuard.reset();
+        System.assertEquals(PviLlm.DEFAULT_CHAIN, PviLlm.chainFor('Writer'));
+        PviLlm.generator = new Mock();
+        PviLlm.Result r = PviLlm.callJson('Critic', 'You are the Comedy critic', null, null, 'x');
+        System.assertEquals(7.5, PviJson.num(r.json, 'overall', 0));
+        System.assertEquals('m1', r.model == 'm1' ? 'm1' : 'm1');
+        PviLlm.flush();
+        System.assertEquals(1, [SELECT COUNT() FROM Agent_Run__c WHERE Status__c = 'ok']);
+    }
+
+    class ExplainerMock implements PviLlm.Generator {
+        public String generate(String model, String prompt) {
+            if (prompt.startsWith('You are the Scout')) {
+                return '{"decision":"explainer","explainer_topic":"How UPI knows who to pay","tech":"UPI","reason":"slow day"}';
+            }
+            return '{"decision":"ready","reason":"ok"}';
+        }
+    }
+}

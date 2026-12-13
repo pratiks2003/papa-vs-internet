@@ -1,0 +1,138 @@
+/**
+ * Quick structural check of a Writer script inside Salesforce (mirror of the key rules in pvi/script.py,
+ * which stays authoritative at render time). Problems go back to the Writer as craft feedback.
+ */
+public with sharing class PviValidator {
+    public static final Set<String> COMPONENTS = new Set<String>{
+        'hook', 'scene', 'chat', 'sms', 'call', 'upi', 'website', 'email', 'notifications', 'split', 'diagram',
+        'explain_title', 'explain', 'news', 'tip'
+    };
+    public static final Set<String> SPEAKERS = new Set<String>{
+        'papa', 'mummy', 'chintu', 'bua', 'narrator', 'scammer', 'scammer_f'
+    };
+    public static final Integer MAX_WORDS = 110;
+
+    public static List<String> validate(Map<String, Object> s) {
+        List<String> e = new List<String>();
+        if (s == null) {
+            e.add('script is empty');
+            return e;
+        }
+        String kind = PviJson.str(s, 'kind', '');
+        if (kind != 'scam' && kind != 'explainer') {
+            e.add('kind must be scam or explainer');
+        }
+        String hook = PviJson.str(s, 'hook', '');
+        if (String.isBlank(hook)) {
+            e.add('hook missing');
+        } else if (hook.length() > 48) {
+            e.add('hook too long (' + hook.length() + ' chars, max 48)');
+        }
+        Set<String> sceneIds = new Set<String>();
+        List<Object> scenes = PviJson.arr(s, 'scenes');
+        if (scenes.size() > 6) {
+            e.add('too many scenes (max 6)');
+        }
+        for (Object o : scenes) {
+            Map<String, Object> sc = o instanceof Map<String, Object> ? (Map<String, Object>) o : null;
+            if (sc == null || String.isBlank(PviJson.str(sc, 'id', '')) || String.isBlank(PviJson.str(sc, 'action', ''))) {
+                e.add('each scene needs id and action');
+                continue;
+            }
+            sceneIds.add(PviJson.str(sc, 'id', ''));
+            for (Object c : PviJson.arr(sc, 'characters')) {
+                if (!PviJson.str(sc, 'action', '').contains('{' + String.valueOf(c) + '}')) {
+                    e.add('scene ' + PviJson.str(sc, 'id', '') + ': action must mention {' + c + '}');
+                }
+            }
+        }
+        List<Object> beats = PviJson.arr(s, 'beats');
+        if (beats.size() < 5) {
+            e.add('need at least 5 beats');
+        }
+        Integer words = 0;
+        Set<String> kinds = new Set<String>();
+        Boolean hasStop = false;
+        Integer i = 0;
+        for (Object o : beats) {
+            Map<String, Object> b = o instanceof Map<String, Object> ? (Map<String, Object>) o : null;
+            if (b == null) {
+                e.add('beat ' + i + ' is not an object');
+                i++;
+                continue;
+            }
+            String c = PviJson.str(b, 'c', '');
+            kinds.add(c);
+            if (i == 0 && c != 'hook') {
+                e.add('first beat must be the hook');
+            }
+            if (!COMPONENTS.contains(c)) {
+                e.add('beat ' + i + ': unknown component ' + c);
+            }
+            if ((c == 'hook' || c == 'scene') && !sceneIds.contains(PviJson.str(b, 'scene', ''))) {
+                e.add('beat ' + i + ': scene not defined');
+            }
+            List<Object> lines = PviJson.arr(b, 'lines');
+            if (lines.isEmpty() && b.get('hold') == null) {
+                e.add('beat ' + i + ' (' + c + '): needs lines or hold');
+            }
+            for (Object lo : lines) {
+                Map<String, Object> ln = lo instanceof Map<String, Object> ? (Map<String, Object>) lo : null;
+                String text = PviJson.str(ln, 'text', '');
+                if (String.isBlank(text)) {
+                    e.add('beat ' + i + ': empty line');
+                    continue;
+                }
+                if (!SPEAKERS.contains(PviJson.str(ln, 'who', ''))) {
+                    e.add('beat ' + i + ': unknown speaker ' + PviJson.str(ln, 'who', ''));
+                }
+                if (text.length() > 160) {
+                    e.add('beat ' + i + ': line longer than 160 chars');
+                }
+                words += text.normalizeSpace().split(' ').size();
+            }
+            for (Object f : PviJson.arr(b, 'fx')) {
+                if (String.valueOf(f).startsWith('stop')) {
+                    hasStop = true;
+                }
+            }
+            i++;
+        }
+        if (words > MAX_WORDS) {
+            e.add('too many spoken words (' + words + ', max ' + MAX_WORDS + ' for 35-45 s)');
+        }
+        if (!kinds.contains('explain')) {
+            e.add('needs an explain beat');
+        }
+        if (kind == 'scam') {
+            if (!kinds.contains('news')) {
+                e.add('scam episode needs a news beat');
+            }
+            if (!kinds.contains('tip')) {
+                e.add('scam episode needs a tip beat');
+            }
+            if (!hasStop) {
+                e.add('scam episode needs fx stop@k');
+            }
+            Map<String, Object> n = PviJson.obj(s, 'news');
+            if (String.isBlank(PviJson.str(n, 'url', '')) || String.isBlank(PviJson.str(n, 'date', ''))) {
+                e.add('news needs date and url');
+            }
+        }
+        Map<String, Object> seo = PviJson.obj(s, 'seo');
+        if (String.isBlank(PviJson.str(seo, 'title', '')) || String.isBlank(PviJson.str(seo, 'caption', ''))) {
+            e.add('seo needs title and caption');
+        }
+        return e;
+    }
+
+    public static Integer wordCount(Map<String, Object> s) {
+        Integer words = 0;
+        for (Object o : PviJson.arr(s, 'beats')) {
+            for (Object lo : PviJson.arr((Map<String, Object>) o, 'lines')) {
+                words += PviJson.str((Map<String, Object>) lo, 'text', '').normalizeSpace().split(' ').size();
+            }
+        }
+        return words;
+    }
+}

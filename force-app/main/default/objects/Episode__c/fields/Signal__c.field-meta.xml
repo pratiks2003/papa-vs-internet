@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Signal__c</fullName>
+    <label>Scam Signal</label>
+    <type>Lookup</type>
+    <referenceTo>Scam_Signal__c</referenceTo>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <relationshipName>Episode_Signals</relationshipName>
+    <relationshipLabel>Scam Signals</relationshipLabel>
+</CustomField>

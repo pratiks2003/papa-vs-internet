@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ext_Key__c</fullName>
+    <label>External Key</label>
+    <type>Text</type>
+    <length>255</length>
+    <unique>true</unique><caseSensitive>false</caseSensitive>
+    <externalId>true</externalId>
+</CustomField>
