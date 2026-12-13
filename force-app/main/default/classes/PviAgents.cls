@@ -115,7 +115,7 @@ public with sharing class PviAgents {
         return 'You are the head writer of ' + SHOW + '\n\nGOALS: a stranger scrolling stops in the first second; they laugh at '
             + 'least twice; they understand the technology like Papa finally does; they remember ONE rule; they want to send it '
             + 'to their parents. It must feel like TODAY (real dated case). Indian English with light, natural Hinglish.\n\n'
-            + 'CAST\n' + cast() + '\n\nHARD RULES\n- 75-100 spoken words in total (35-45 s). Lines <= 18 words.\n'
+            + 'CAST\n' + cast() + '\n\nHARD RULES\n- 70-90 spoken words in total (35-45 s at our voices\' real pace). At most 10 spoken lines, each <= 16 words; merge short reactions.\n'
             + '- Order: hook -> the scam on a phone screen (chat/sms/call/upi/website/email/notifications/split) -> the freeze '
             + '(fx stop@k + circle@k on the *key word*) -> explain_title (hold 1.3) -> explain (Chintu\'s everyday comparison; '
             + 'optional diagram) -> Papa\'s funny wrong conclusion and Mummy\'s punchline (scene beat, fx punch on her line) -> '

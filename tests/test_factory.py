@@ -167,3 +167,15 @@ class VoiceLengthGuardTests(unittest.TestCase):
         from pvi import voices
         p = voices.style_prompt("papa", "angry", "Who is this?", {})
         self.assertEqual(p, "Say angry, in an Indian English accent: Who is this?")
+
+
+class PauseTests(unittest.TestCase):
+    def test_long_gap_shortened_short_gap_kept(self):
+        import numpy as np
+        from pvi import voices
+        sr = voices.SR
+        tone = lambda s: (0.3 * np.sin(np.arange(int(s * sr)) / 3)).astype(np.float32)
+        quiet = lambda s: np.zeros(int(s * sr), dtype=np.float32)
+        a = np.concatenate([tone(0.5), quiet(1.2), tone(0.5), quiet(0.1), tone(0.5)])
+        b = voices.compress_pauses(a)
+        self.assertAlmostEqual(len(b) / sr, 1.5 + 0.18 + 0.1, delta=0.06)

@@ -22,7 +22,7 @@ class Options:
     voice_engine: str = "auto"         # auto | kokoro
     draw_scenes: bool = True           # False: use placeholders (offline tests)
     scenes_dir: Optional[Path] = None  # reuse already drawn scenes
-    max_speedup: float = 1.12
+    max_speedup: float = 1.18
 
 
 def seed_of(s: Dict[str, Any]) -> int:

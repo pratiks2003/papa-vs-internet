@@ -4,7 +4,7 @@ name: Daily episode
 # Salesforce makes every decision; this only executes. Posting is a separate, guarded workflow.
 on:
   schedule:
-    - cron: "30 1 * * *"     # 07:00 IST (GitHub cron can be late; Salesforce also ticks every 30 min)
+    - cron: "30 8 * * *"     # 14:00 IST: after the Gemini free quota resets (midnight Pacific = 08:00 UTC)
   workflow_dispatch:
     inputs:
       test:

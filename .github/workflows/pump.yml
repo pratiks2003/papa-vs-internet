@@ -6,6 +6,12 @@ on:
   schedule:
     - cron: "15 */2 * * *"
   workflow_dispatch:
+    inputs:
+      voice:
+        description: "Voice engine: auto (Gemini, Kokoro fallback) or kokoro"
+        type: choice
+        options: [auto, kokoro]
+        default: auto
 
 concurrency:
   group: factory
@@ -26,6 +32,7 @@ jobs:
       GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
       GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PVI_VOICE_ENGINE: ${{ inputs.voice || 'auto' }}
     steps:
       - uses: actions/checkout@v4
       - name: Anything to do?

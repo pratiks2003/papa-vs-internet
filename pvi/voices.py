@@ -66,7 +66,30 @@ def style_prompt(who: str, emotion: Optional[str], text: str, cast: Dict[str, Di
 def max_seconds(text: str) -> float:
     """Generous ceiling for how long a line can take to say; longer audio means the model read extra words."""
     words = max(1, len(text.split()))
-    return 2.0 + words * 0.75
+    return 2.8 + words * 0.8
+
+
+def compress_pauses(a: np.ndarray, keep: float = 0.18, thr: float = 0.012, win: float = 0.02) -> np.ndarray:
+    """Shorten silences inside a line to `keep` seconds. TTS models add long dramatic gaps; comedy wants pace."""
+    n = int(win * SR)
+    if len(a) < n * 4:
+        return a
+    frames = len(a) // n
+    loud = np.abs(a[: frames * n]).reshape(frames, n).max(axis=1) > thr
+    keep_frames = max(1, int(keep / win))
+    out, i = [], 0
+    while i < frames:
+        j = i
+        while j < frames and loud[j] == loud[i]:
+            j += 1
+        seg = a[i * n: j * n]
+        if not loud[i] and (j - i) > keep_frames:
+            half = keep_frames * n // 2
+            seg = np.concatenate([seg[:half], seg[-half:]])   # keep both edges so words don't clip
+        out.append(seg)
+        i = j
+    out.append(a[frames * n:])
+    return np.concatenate(out).astype(np.float32)
 
 
 class GeminiTTS:
@@ -158,7 +181,7 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
         if engine == "auto" and gemini and not gem_broken:
             try:
                 for attempt, prompt in enumerate((style_prompt(who, ln.get("emotion"), text, cast), text)):
-                    cand = trim(gemini.speak(prompt, str(v["gemini"])))
+                    cand = compress_pauses(trim(gemini.speak(prompt, str(v["gemini"]))))
                     secs = len(cand) / SR
                     if secs <= max_seconds(text):
                         audio, used = cand, "gemini"
@@ -171,7 +194,7 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
         if audio is None:
             audio = kokoro.speak(text, str(v["kokoro"]), float(v.get("speed", 1.0)))
             used = "kokoro"
-        audio = trim(audio)
+        audio = compress_pauses(trim(audio))
         p = out_dir / f"v_{i:02d}.wav"
         sf.write(str(p), audio, SR)
         paths.append(p)
@@ -181,7 +204,7 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
 
 
 def retime(paths: Sequence[Path], factor: float) -> List[float]:
-    """Speed every line up by factor (<=1.15) with ffmpeg atempo (keeps pitch). Returns new durations."""
+    """Speed every line up by factor (<=1.18) with ffmpeg atempo (keeps pitch). Returns new durations."""
     import subprocess
     import soundfile as sf
     out = []

@@ -10,7 +10,8 @@ public with sharing class PviValidator {
     public static final Set<String> SPEAKERS = new Set<String>{
         'papa', 'mummy', 'chintu', 'bua', 'narrator', 'scammer', 'scammer_f'
     };
-    public static final Integer MAX_WORDS = 110;
+    public static final Integer MAX_WORDS = 90;
+    public static final Integer MAX_LINES = 10;
 
     public static List<String> validate(Map<String, Object> s) {
         List<String> e = new List<String>();
@@ -51,6 +52,7 @@ public with sharing class PviValidator {
             e.add('need at least 5 beats');
         }
         Integer words = 0;
+        Integer lineCount = 0;
         Set<String> kinds = new Set<String>();
         Boolean hasStop = false;
         Integer i = 0;
@@ -90,6 +92,7 @@ public with sharing class PviValidator {
                     e.add('beat ' + i + ': line longer than 160 chars');
                 }
                 words += text.normalizeSpace().split(' ').size();
+                lineCount++;
             }
             for (Object f : PviJson.arr(b, 'fx')) {
                 if (String.valueOf(f).startsWith('stop')) {
@@ -97,6 +100,9 @@ public with sharing class PviValidator {
                 }
             }
             i++;
+        }
+        if (lineCount > MAX_LINES) {
+            e.add('too many spoken lines (' + lineCount + ', max ' + MAX_LINES + '): merge short reactions');
         }
         if (words > MAX_WORDS) {
             e.add('too many spoken words (' + words + ', max ' + MAX_WORDS + ' for 35-45 s)');
