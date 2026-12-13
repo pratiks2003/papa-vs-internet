@@ -48,5 +48,17 @@ jobs:
               if ig:
                   found = True
                   print(f"  IG  username=@{ig.get('username')}  IG_USER_ID={ig['id']}")
+              else:
+                  pg = get(p["id"], fields="instagram_business_account{id,username},connected_instagram_account{id,username}")
+                  for f in ("instagram_business_account", "connected_instagram_account"):
+                      if pg.get(f):
+                          found = True
+                          print(f"  IG via page.{f}  username=@{pg[f].get('username')}  IG_USER_ID={pg[f]['id']}")
+          # Unsent's working path for a system-user token (Instagram API with unified login)
+          for a in get("me/assigned_instagram_accounts", fields="id,username").get("data", []):
+              found = True
+              print(f"  IG via assigned_instagram_accounts  username=@{a.get('username')}  IG_USER_ID={a['id']}")
           if not found:
-              sys.exit("No Instagram business account is linked to these Pages.")
+              sys.exit("No Instagram account found: assign the Instagram account to system user pvi-publisher "
+                       "(Business settings > Users > System users > Assign assets) and regenerate the token with "
+                       "instagram_basic + instagram_content_publish.")
