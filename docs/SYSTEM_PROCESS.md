@@ -2,7 +2,7 @@
 
 ## Daily flow
 
-1. **07:00 IST:** `daily.yml` runs on GitHub Actions. It fetches news from RSS, groups reports of the same story, flags official sources and sends the signals to Salesforce (`/pvi/v1/signals`).
+1. **14:00 IST** (after the Gemini quota resets): `daily.yml` runs on GitHub Actions. It fetches news from RSS, groups reports of the same story, flags official sources and sends the signals to Salesforce (`/pvi/v1/signals`).
 2. **Plan:** Salesforce creates a Planned episode. It follows the Playbook mix (70% scam, 30% phone skill).
 3. **Agents:** each `tick` runs one step in Salesforce:
    - **Scout** picks the story.
@@ -38,5 +38,11 @@
 
 ## Change log
 
-- **2026-12-14:** Admin LWR site live (login only). News, factory and publishers (off) added. 36 Python tests. First real Episode 1 run on Actions.
+- **2026-12-14:** Admin LWR site live (login only). News, factory and publishers (off) added. Episode 1 made end to end on Actions: 44.8 s, QA pass, held because of Kokoro.
+  - **Showrunner:** ships good, fact-checked scripts when rewrites run out.
+  - **Voices:** short TTS prompt, length check, pause shortening, speed-up up to 1.18×.
+  - **Scripts:** at most 90 words and 10 lines; scene speakers must be drawn; unused scenes are skipped.
+  - **Cards:** captions on the news and tip cards.
+  - **Schedule:** daily run moved to 14:00 IST (after the Gemini quota reset).
+  - **Tests:** 39 Python, 13 Apex.
 - **2026-12-13:** Repo, secrets, YouTube OAuth, Instagram check. Character refs and stickers. Render engine. Salesforce data model, agents, REST API and schedules (12 Apex tests). Pages site for privacy and terms.
