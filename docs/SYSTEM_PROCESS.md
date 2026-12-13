@@ -1,0 +1,42 @@
+# How an episode gets made
+
+## Daily flow
+
+1. **07:00 IST:** `daily.yml` runs on GitHub Actions. It fetches news from RSS, groups reports of the same story, flags official sources and sends the signals to Salesforce (`/pvi/v1/signals`).
+2. **Plan:** Salesforce creates a Planned episode. It follows the Playbook mix (70% scam, 30% phone skill).
+3. **Agents:** each `tick` runs one step in Salesforce:
+   - **Scout** picks the story.
+   - **Fact checker** confirms it against the evidence. The verified link, source and date are forced into the script.
+   - **Writer** writes the script using the component guide.
+   - **Critic** scores it. A weak script goes back for a rewrite, at most 2 times.
+   - **Showrunner** approves or rejects it.
+4. **Render:** the factory takes the approved script and:
+   - draws scenes on Cloudflare, swapping in a safe layout for any blocked image
+   - makes voices with Gemini (Kokoro as the fallback)
+   - times every beat, speeding up by at most 1.12× to fit 35 to 45 s
+   - renders 1080×1920 at 30 fps in Chromium
+   - mixes music and sound effects at -14 LUFS
+   - runs QA checks (length, audio, voice coverage, black frames, layout, hook within 3 s)
+5. **Host:** the MP4 and cover go to GitHub Pages. Salesforce gets the links, the QA result and the SEO captions.
+6. **Review:** the render-review agent marks the episode Ready, sends it back (at most 3 renders) or holds it.
+7. **Owner:** opens the admin site and taps Approve, Hold or Remake.
+8. **Post:** `post.yml` is manual only and guarded. It is OFF.
+
+## Schedules (Salesforce, converted from IST because the owner's user is in Los Angeles time)
+
+- Agent tick every 30 min
+- Strategist at 06:00 IST: reads results and updates lessons
+- Cleanup at 03:00 IST
+- `pump.yml` on GitHub every 2 h, in case an approved episode is waiting to render
+
+## If something breaks
+
+- **Image safety block:** the scene is swapped for a safe one. It is charged once and never retried.
+- **Gemini quota:** that key and model pair is marked dead and the next one is tried. If all fail, Kokoro voices the reel and it is held.
+- **LLM errors:** the next model in the chain is used. After 6 errors in an hour the breaker opens.
+- **Meta "API access blocked":** Playbook is set to Paused and the run exits. Nothing is retried.
+
+## Change log
+
+- **2026-12-14:** Admin LWR site live (login only). News, factory and publishers (off) added. 36 Python tests. First real Episode 1 run on Actions.
+- **2026-12-13:** Repo, secrets, YouTube OAuth, Instagram check. Character refs and stickers. Render engine. Salesforce data model, agents, REST API and schedules (12 Apex tests). Pages site for privacy and terms.

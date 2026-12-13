@@ -21,6 +21,7 @@ class SalesforceError(RuntimeError):
 
 
 def parse_auth_url(u: str) -> Dict[str, str]:
+    u = (u or "").strip()
     if not u.startswith("force://"):
         raise SalesforceError("SF_AUTH_URL must start with force://")
     creds, instance = u[len("force://"):].rsplit("@", 1)
