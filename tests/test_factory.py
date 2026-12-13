@@ -1,0 +1,140 @@
+"""News, Salesforce auth, posting guard and publishers. All network calls are faked."""
+import io
+import json
+import os
+import unittest
+import urllib.error
+from unittest import mock
+
+from pvi import news, sfapi, factory
+from pvi.publish import instagram, youtube
+
+RSS = b"""<?xml version="1.0"?><rss><channel>
+<item><title>Fake RBI officer calls cheat Pune man of Rs 5 lakh - Times of India</title>
+<link>https://news.google.com/rss/articles/abc</link><pubDate>Sat, 12 Dec 2026 08:00:00 GMT</pubDate>
+<source url="https://timesofindia.indiatimes.com">Times of India</source>
+<description>&lt;b&gt;Cyber fraud&lt;/b&gt; via screen sharing app</description></item>
+<item><title>Pune man loses Rs 5 lakh to fake RBI officer call</title>
+<link>https://www.bing.com/news/apiclick.aspx?url=https%3a%2f%2fexample.in%2fstory&amp;c=1</link>
+<pubDate>Sat, 12 Dec 2026 09:00:00 GMT</pubDate><description>scam</description></item>
+<item><title>New phone launch prices announced</title><link>https://x.in/p</link>
+<pubDate>Fri, 11 Dec 2026 09:00:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+class Resp(io.BytesIO):
+    def __init__(self, body, headers=None):
+        super().__init__(body if isinstance(body, bytes) else json.dumps(body).encode())
+        self.headers = headers or {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class NewsTests(unittest.TestCase):
+    def test_parse_strips_source_suffix_and_html(self):
+        items = news.parse_rss(RSS)
+        self.assertEqual(len(items), 3)
+        self.assertEqual(items[0]["title"], "Fake RBI officer calls cheat Pune man of Rs 5 lakh")
+        self.assertEqual(items[0]["source"], "Times of India")
+        self.assertEqual(items[0]["date"], "2026-12-12")
+        self.assertNotIn("<b>", items[0]["snippet"])
+
+    def test_bad_xml_is_empty(self):
+        self.assertEqual(news.parse_rss(b"<not xml"), [])
+
+    def test_bing_publisher_url(self):
+        items = news.parse_rss(RSS)
+        self.assertEqual(news.publisher_url(items[1]["link"]), "https://example.in/story")
+        self.assertEqual(news.publisher_url("https://news.google.com/x"), "https://news.google.com/x")
+
+    def test_cluster_groups_same_story(self):
+        groups = news.cluster(news.parse_rss(RSS))
+        self.assertEqual(sorted(len(g) for g in groups), [1, 2])
+
+    def test_official(self):
+        self.assertTrue(news.is_official({"source": "RBI", "link": "x"}))
+        self.assertFalse(news.is_official({"source": "Blog", "link": "https://blog.example.com"}))
+
+
+class AuthTests(unittest.TestCase):
+    def test_parse_auth_url(self):
+        a = sfapi.parse_auth_url("force://cid:sec:ref:with:colons@org.my.salesforce.com")
+        self.assertEqual(a["refresh_token"], "ref:with:colons")
+        self.assertEqual(a["instance"], "https://org.my.salesforce.com")
+
+    def test_bad_auth_url(self):
+        with self.assertRaises(sfapi.SalesforceError):
+            sfapi.parse_auth_url("https://nope")
+
+
+class PostGuardTests(unittest.TestCase):
+    def test_posting_off_touches_nothing(self):
+        sf = mock.Mock()
+        with mock.patch.dict(os.environ, {"PVI_POSTING": "off"}):
+            factory.post(sf, "Instagram")
+        sf.get.assert_not_called()
+        sf.post.assert_not_called()
+
+    def test_blocked_stops_and_reports(self):
+        sf = mock.Mock()
+        sf.get.return_value = {"episode": "a01", "video_url": "https://x/r.mp4", "ig_caption": "c"}
+        with mock.patch.dict(os.environ, {"PVI_POSTING": "on"}), \
+                mock.patch.object(instagram, "publish", side_effect=instagram.InstagramError("API access blocked: x")):
+            with self.assertRaises(SystemExit) as cm:
+                factory.post(sf, "Instagram")
+        self.assertEqual(cm.exception.code, 0)
+        body = sf.post.call_args[0][1]
+        self.assertTrue(body["blocked"])
+        self.assertFalse(body["ok"])
+
+
+class PublisherTests(unittest.TestCase):
+    ENV = {"META_SYSTEM_USER_TOKEN": "t", "IG_USER_ID": "17", "YT_CLIENT_ID": "c", "YT_CLIENT_SECRET": "s",
+           "YT_REFRESH_TOKEN": "r"}
+
+    def test_instagram_flow(self):
+        replies = iter([{"id": "C1"}, {"status_code": "IN_PROGRESS"}, {"status_code": "FINISHED"},
+                        {"id": "M1"}, {"permalink": "https://instagram.com/reel/M1"}])
+        calls = []
+
+        def opener(req, timeout=0):
+            calls.append(req.full_url)
+            return Resp(next(replies))
+        with mock.patch.dict(os.environ, self.ENV):
+            r = instagram.publish("https://x/r.mp4", "cap", opener=opener, sleep=lambda s: None)
+        self.assertEqual(r, {"external_id": "M1", "permalink": "https://instagram.com/reel/M1"})
+        self.assertIn("/17/media", calls[0])
+
+    def test_instagram_blocked_raises_once(self):
+        n = []
+
+        def opener(req, timeout=0):
+            n.append(1)
+            raise urllib.error.HTTPError(req.full_url, 400, "x", {}, io.BytesIO(b'{"error":"API access blocked."}'))
+        with mock.patch.dict(os.environ, self.ENV):
+            with self.assertRaisesRegex(instagram.InstagramError, "API access blocked"):
+                instagram.publish("https://x/r.mp4", "cap", opener=opener, sleep=lambda s: None)
+        self.assertEqual(len(n), 1)
+
+    def test_instagram_needs_https(self):
+        with mock.patch.dict(os.environ, self.ENV):
+            with self.assertRaises(instagram.InstagramError):
+                instagram.publish("http://x/r.mp4", "cap", opener=None)
+
+    def test_youtube_flow(self):
+        replies = iter([Resp(b"MP4"), Resp({"access_token": "A"}), Resp(b"", {"Location": "https://up/1"}),
+                        Resp({"id": "V1"})])
+        with mock.patch.dict(os.environ, self.ENV):
+            r = youtube.publish("https://x/r.mp4", "T" * 150, "d", ["a"], opener=lambda req, timeout=0: next(replies))
+        self.assertEqual(r["permalink"], "https://youtube.com/shorts/V1")
+        m = youtube.metadata("T" * 150, "d", [])
+        self.assertEqual(len(m["snippet"]["title"]), 100)
+        self.assertFalse(m["status"]["selfDeclaredMadeForKids"])
+
+
+if __name__ == "__main__":
+    unittest.main()

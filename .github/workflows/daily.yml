@@ -1,0 +1,48 @@
+name: Daily episode
+
+# Fetch news -> Salesforce agents decide -> render if approved -> publish media -> report back.
+# Salesforce makes every decision; this only executes. Posting is a separate, guarded workflow.
+on:
+  schedule:
+    - cron: "30 1 * * *"     # 07:00 IST (GitHub cron can be late; Salesforce also ticks every 30 min)
+  workflow_dispatch:
+    inputs:
+      test:
+        description: "Mark the episode as a test"
+        type: boolean
+        default: true
+
+concurrency:
+  group: factory
+  cancel-in-progress: false
+
+permissions:
+  contents: write    # gh-pages media
+
+jobs:
+  daily:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SF_AUTH_URL: ${{ secrets.SF_AUTH_URL }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+      GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+      GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Daily run
+        run: python -m pvi.factory daily ${{ (github.event_name == 'schedule' || inputs.test) && '--test' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: episode-work
+          path: |
+            work/episodes/*/result.json
+            work/episodes/*/timeline.json
+            work/episodes/*/cover.jpg
+          retention-days: 14
+          if-no-files-found: ignore

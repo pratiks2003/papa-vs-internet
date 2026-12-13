@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DigitalExperienceConfig xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>PVI Admin</label>
+    <site>
+        <urlPathPrefix>pviadmin</urlPathPrefix>
+    </site>
+    <space>site/PVI_Admin1</space>
+</DigitalExperienceConfig>

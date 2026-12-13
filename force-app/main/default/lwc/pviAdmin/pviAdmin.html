@@ -1,0 +1,197 @@
+<template>
+    <div class="app">
+        <header class="top">
+            <div class="brand">PAPA <b>vs</b> INTERNET</div>
+            <button class="refresh" onclick={load} title="Refresh">↻</button>
+        </header>
+        <nav class="tabs">
+            <template for:each={tabs} for:item="t">
+                <button key={t.key} class={t.cls} data-key={t.key} onclick={selectTab}>{t.label}</button>
+            </template>
+        </nav>
+        <template lwc:if={toast}>
+            <div class="toast" onclick={closeToast}>{toast}</div>
+        </template>
+        <template lwc:if={error}>
+            <div class="err">{error}</div>
+        </template>
+        <template lwc:if={busy}><div class="busy">Working…</div></template>
+
+        <!-- TODAY -->
+        <template lwc:if={isToday}>
+            <template lwc:if={ov}>
+                <section class="card">
+                    <h2>Needs you</h2>
+                    <template for:each={ov.healthRows} for:item="h">
+                        <div key={h.key} class={h.cls}>{h.text}</div>
+                    </template>
+                </section>
+                <section class="card grid">
+                    <div class="stat"><span>Posting</span><b>{pb.Posting_Enabled__c}</b></div>
+                    <div class="stat"><span>Paused</span><b>{pb.Paused__c}</b></div>
+                    <div class="stat"><span>Posted 24h</span><b>{ov.posted24h}</b></div>
+                    <div class="stat"><span>New news</span><b>{ov.newSignals}</b></div>
+                    <div class="stat"><span>Neurons today</span><b>{ov.neuronsToday}</b></div>
+                    <div class="stat"><span>AI calls 24h</span><b>{ov.llmCalls24h}</b></div>
+                </section>
+                <section class="card">
+                    <h2>Posting gate</h2>
+                    <p>Instagram: <b>{ov.postInstagram}</b></p>
+                    <p>YouTube: <b>{ov.postYouTube}</b></p>
+                </section>
+                <section class="card">
+                    <h2>Episodes by status</h2>
+                    <template for:each={ov.statusRows} for:item="s">
+                        <div key={s.k} class="row2"><span>{s.k}</span><b>{s.n}</b></div>
+                    </template>
+                    <button class="btn primary wide" onclick={doRequestTest}>Make a test episode now</button>
+                </section>
+            </template>
+        </template>
+
+        <!-- LISTS -->
+        <template lwc:if={isTest}>
+            <p class="hint">Every reel the system made while testing. Tap one to watch, read the script and approve.</p>
+        </template>
+        <template lwc:if={isEpisodes}>
+            <p class="hint">All episodes, newest first.</p>
+        </template>
+        <template lwc:if={hasList}>
+            <template lwc:if={isTest}>
+                <div class="cards">
+                    <template for:each={list} for:item="r">
+                        <div key={r.Id} class="ep" data-id={r.Id} onclick={open}>
+                            <template lwc:if={r.hasCover}><img src={r.Cover_URL__c} alt="cover" class="cover"/></template>
+                            <div class="meta">
+                                <div class="hook">{r.Hook__c}</div>
+                                <div class="sub"><span class={r.badge}>{r.Status__c}</span> · ⭐ {r.score} · {r.dur} · {r.when}</div>
+                                <div class="flag">{r.flag}</div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+            <template lwc:if={isEpisodes}>
+                <div class="cards">
+                    <template for:each={list} for:item="r">
+                        <div key={r.Id} class="ep" data-id={r.Id} onclick={open}>
+                            <div class="meta">
+                                <div class="hook">{r.Name}</div>
+                                <div class="sub"><span class={r.badge}>{r.Status__c}</span> · {r.Kind__c} · ⭐ {r.score} · {r.when}</div>
+                                <div class="flag">{r.Decision_Reason__c}</div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </template>
+
+        <!-- EPISODE DETAIL -->
+        <template lwc:if={ep}>
+            <button class="btn" onclick={back}>‹ Back</button>
+            <section class="card">
+                <div class="hook big">{ep.Hook__c}</div>
+                <div class="sub"><span class="badge">{ep.Status__c}</span> · {ep.Kind__c} · {ep.when}</div>
+                <template lwc:if={ep.hasVideo}>
+                    <video class="video" src={ep.Video_URL__c} poster={ep.Cover_URL__c} controls playsinline preload="metadata"></video>
+                    <a class="link" href={ep.Video_URL__c} target="_blank">Open the video</a>
+                </template>
+                <template lwc:if={ep.approved}><div class="hl ok">You approved this reel.</div></template>
+                <div class="actions">
+                    <template lwc:if={ep.canApprove}><button class="btn primary" onclick={doApprove}>Approve</button></template>
+                    <button class="btn" onclick={doHold}>Hold</button>
+                    <button class="btn" onclick={doRemake}>Remake</button>
+                </div>
+                <textarea class="notes" placeholder="Notes for hold / remake (what should change?)" oninput={onNotes}></textarea>
+            </section>
+            <section class="card">
+                <h2>Scores</h2>
+                <div class="grid">
+                    <div class="stat"><span>Overall</span><b>{ep.Score_Overall__c}</b></div>
+                    <div class="stat"><span>Funny</span><b>{ep.Score_Funny__c}</b></div>
+                    <div class="stat"><span>Clarity</span><b>{ep.Score_Clarity__c}</b></div>
+                    <div class="stat"><span>Hook</span><b>{ep.Score_Hook__c}</b></div>
+                    <div class="stat"><span>Length</span><b>{ep.Duration__c}s</b></div>
+                    <div class="stat"><span>QA pass</span><b>{ep.qaPass}</b></div>
+                </div>
+                <p>Voice: <b>{ep.voice}</b></p>
+                <p>Showrunner: <b>{ep.Decision__c}</b> — {ep.Decision_Reason__c}</p>
+                <template for:each={ep.mustFix} for:item="m"><div key={m.key} class="li">• {m.t}</div></template>
+                <template for:each={ep.issues} for:item="q"><div key={q.key} class="li warn">⚠ {q.t}</div></template>
+            </section>
+            <section class="card">
+                <h2>This really happened</h2>
+                <p>{ep.News_Source__c} · {ep.News_Date__c}</p>
+                <a class="link" href={ep.News_URL__c} target="_blank">{ep.News_URL__c}</a>
+            </section>
+            <section class="card">
+                <h2>Instagram caption</h2>
+                <pre class="pre">{ep.IG_Caption__c}</pre>
+                <button class="btn" data-text={ep.IG_Caption__c} onclick={copy}>Copy</button>
+                <h2>YouTube</h2>
+                <p><b>{ep.YT_Title__c}</b></p>
+                <pre class="pre">{ep.YT_Description__c}</pre>
+                <p class="small">Tags: {ep.tagText}</p>
+            </section>
+            <section class="card">
+                <h2>Script</h2>
+                <template for:each={ep.beats} for:item="b">
+                    <div key={b.key} class="beat">
+                        <div class="bc">{b.c}</div>
+                        <template for:each={b.lines} for:item="l">
+                            <div key={l.key} class="line"><b>{l.who}</b> {l.text}</div>
+                        </template>
+                    </div>
+                </template>
+            </section>
+            <section class="card">
+                <h2>What the agents did</h2>
+                <template for:each={ep.logLines} for:item="g"><div key={g.key} class="log">{g.t}</div></template>
+                <template lwc:if={ep.Run_URL__c}><a class="link" href={ep.Run_URL__c} target="_blank">Render run on GitHub</a></template>
+            </section>
+        </template>
+
+        <!-- PLAYBOOK -->
+        <template lwc:if={isPlaybook}>
+            <section class="card">
+                <h2>Switches</h2>
+                <label class="sw"><input type="checkbox" data-field="Paused__c" checked={pb.Paused__c} onchange={onPb}/> Pause everything (stops every posting path)</label>
+                <label class="sw"><input type="checkbox" data-field="Posting_Enabled__c" checked={pb.Posting_Enabled__c} onchange={onPb}/> Posting enabled</label>
+                <label class="sw"><input type="checkbox" data-field="Auto_Approve__c" checked={pb.Auto_Approve__c} onchange={onPb}/> Auto-approve reels (skip my review)</label>
+                <p class="small">Posting also needs the GitHub variable PVI_POSTING=on. Limits: max 6 posts per 24 h, 90 min apart.</p>
+            </section>
+            <section class="card">
+                <h2>Schedule</h2>
+                <label class="fld">Post times (IST, comma separated)<input type="text" data-field="Post_Times_IST__c" value={pb.Post_Times_IST__c} oninput={onPb}/></label>
+                <label class="fld">Reels per day<input type="number" min="0" max="6" data-field="Reels_Per_Day__c" value={pb.Reels_Per_Day__c} oninput={onPb}/></label>
+            </section>
+            <section class="card">
+                <h2>Goals and audience (the agents read these)</h2>
+                <textarea class="notes tall" data-field="Goals__c" oninput={onPb}></textarea>
+                <textarea class="notes tall" data-field="Audience__c" oninput={onPb}></textarea>
+                <h2>Strategist notes (written by the agent)</h2>
+                <pre class="pre">{pb.Strategy_Notes__c}</pre>
+                <p class="small">Scam mix target: {pb.Scam_Mix_Pct__c}%</p>
+                <button class="btn primary wide" onclick={doSavePlaybook}>Save</button>
+            </section>
+        </template>
+
+        <!-- HEALTH -->
+        <template lwc:if={isHealth}>
+            <template lwc:if={ov}>
+                <section class="card">
+                    <template for:each={ov.healthRows} for:item="h"><div key={h.key} class={h.cls}>{h.text}</div></template>
+                </section>
+            </template>
+            <section class="card">
+                <h2>Agent runs</h2>
+                <template for:each={runsList} for:item="r">
+                    <div key={r.Id} class={r.cls}>
+                        <div><b>{r.Agent__c}</b> · {r.Status__c} · {r.secs} · {r.when}</div>
+                        <div class="small">{r.epName} {r.Summary__c} {r.Error__c}</div>
+                    </div>
+                </template>
+            </section>
+        </template>
+    </div>
+</template>
