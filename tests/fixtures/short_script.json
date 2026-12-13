@@ -1,0 +1,227 @@
+{
+ "kind": "scam",
+ "topic": "Fake bank call + screen-sharing app",
+ "tech": "Screen sharing",
+ "hook": "PAPA ALMOST LOST ₹49,999 😱",
+ "scenes": [
+  {
+   "id": "s1",
+   "characters": [
+    "papa"
+   ],
+   "action": "{papa} on a sofa holding a phone to his ear, eyes wide in panic"
+  },
+  {
+   "id": "s2",
+   "characters": [
+    "papa",
+    "chintu"
+   ],
+   "action": "{chintu} grabs the phone from {papa} in a living room, urgent"
+  },
+  {
+   "id": "s3",
+   "characters": [
+    "papa",
+    "mummy"
+   ],
+   "action": "{mummy} with arms crossed and a calm smile next to {papa} who looks embarrassed"
+  }
+ ],
+ "beats": [
+  {
+   "c": "hook",
+   "scene": "s1",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Papa got a call from his bank. It wasn't his bank.",
+     "emotion": "dramatic"
+    }
+   ]
+  },
+  {
+   "c": "call",
+   "data": {
+    "caller": "Bank Customer Care",
+    "icon": "🏦",
+    "number": "+91 98•••• ••721"
+   },
+   "lines": [
+    {
+     "who": "scammer",
+     "label": "\"BANK\"",
+     "text": "Sir, your account will be blocked in ten minutes!",
+     "emotion": "urgent"
+    },
+    {
+     "who": "papa",
+     "text": "Blocked?! Please save me!",
+     "emotion": "shocked"
+    }
+   ]
+  },
+  {
+   "c": "chat",
+   "data": {
+    "title": "Bank Support ✅",
+    "avatar": "🏦",
+    "messages": [
+     {
+      "from": "them",
+      "text": "Install this app to secure your account: *rem0te-help.xyz*",
+      "at": 0
+     },
+     {
+      "from": "me",
+      "text": "Installed! Code is 7391",
+      "at": 1
+     }
+    ]
+   },
+   "lines": [
+    {
+     "who": "scammer",
+     "label": "\"BANK\"",
+     "text": "Install this app and tell me the code. I'll fix it from my side.",
+     "emotion": "sly"
+    },
+    {
+     "who": "papa",
+     "text": "Such a helpful bank!",
+     "emotion": "happy"
+    }
+   ],
+   "fx": [
+    "circle@0"
+   ]
+  },
+  {
+   "c": "split",
+   "data": {
+    "phone": {
+     "otp_at": 0,
+     "debit_at": 1
+    },
+    "laptop": {
+     "label": "SCAMMER'S LAPTOP 😈"
+    }
+   },
+   "lines": [
+    {
+     "who": "chintu",
+     "text": "Papa, STOP! That app shares your whole screen.",
+     "emotion": "shocked"
+    },
+    {
+     "who": "chintu",
+     "text": "The OTP pops up, and he reads it too.",
+     "emotion": "worried"
+    }
+   ],
+   "fx": [
+    "stop@0",
+    "punch@1"
+   ]
+  },
+  {
+   "c": "explain_title",
+   "hold": 1.4
+  },
+  {
+   "c": "explain",
+   "data": {
+    "compare": {
+     "left_icon": "📱",
+     "left": "Screen sharing app",
+     "right_icon": "🪟",
+     "right": "A *window* into your room"
+    },
+    "points": [
+     {
+      "icon": "👀",
+      "text": "Whatever you see, he sees",
+      "at": 1
+     }
+    ]
+   },
+   "lines": [
+    {
+     "who": "chintu",
+     "text": "Screen sharing is like giving a stranger a window into your room.",
+     "emotion": "calm"
+    },
+    {
+     "who": "chintu",
+     "text": "Whatever you see on your phone, he sees too.",
+     "emotion": "calm"
+    }
+   ]
+  },
+  {
+   "c": "scene",
+   "scene": "s3",
+   "sticker": {
+    "who": "mummy",
+    "expr": "smug"
+   },
+   "lines": [
+    {
+     "who": "papa",
+     "text": "But I closed my eyes when the OTP came!",
+     "emotion": "proud"
+    },
+    {
+     "who": "mummy",
+     "text": "Next time the bank calls, give the phone to me.",
+     "emotion": "smug"
+    }
+   ],
+   "fx": [
+    "punch@1"
+   ]
+  },
+  {
+   "c": "news",
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "This really happened. Police warned about fake bank calls.",
+     "emotion": "calm"
+    }
+   ]
+  },
+  {
+   "c": "tip",
+   "data": {
+    "rule": "NEVER INSTALL AN APP BECAUSE A CALLER SAID SO",
+    "sub": "Call the number on your card."
+   },
+   "lines": [
+    {
+     "who": "narrator",
+     "text": "Never install an app because a caller asked. Call nineteen thirty.",
+     "emotion": "calm"
+    }
+   ]
+  }
+ ],
+ "news": {
+  "date": "2026-12-13",
+  "source": "Maharashtra Cyber Police",
+  "line": "Fraudsters posing as *bank officials* get people to install *remote access apps*, then read OTPs.",
+  "url": "https://example.org/news"
+ },
+ "seo": {
+  "title": "Papa almost lost ₹49,999 to a fake bank call 😱 #shorts",
+  "caption": "Fake bank call + screen sharing app scam explained.",
+  "hashtags": [
+   "#scamalert",
+   "#cybersafety"
+  ],
+  "keywords": [
+   "bank fraud call",
+   "screen sharing scam"
+  ]
+ }
+}

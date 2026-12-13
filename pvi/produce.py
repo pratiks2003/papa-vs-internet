@@ -1,0 +1,127 @@
+"""Produce one Reel from an approved script: scenes -> voices -> timeline -> frames -> mix -> QA -> MP4 + cover.
+
+Pure execution: every decision (topic, script, approve/hold/remake) is made in Salesforce. This returns facts.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+from . import cast as castmod, director, render, script as scriptmod, voices
+from .audio import mix, mux
+from .images import ImageClient, ImageError, SafetyBlocked
+from .ledger import BudgetExceeded
+from .qa import check
+
+
+@dataclass
+class Options:
+    voice_engine: str = "auto"         # auto | kokoro
+    draw_scenes: bool = True           # False: use placeholders (offline tests)
+    scenes_dir: Optional[Path] = None  # reuse already drawn scenes
+    max_speedup: float = 1.12
+
+
+def seed_of(s: Dict[str, Any]) -> int:
+    return int(hashlib.sha1(json.dumps(s.get("hook", "")).encode()).hexdigest()[:6], 16)
+
+
+def draw_scenes(s: Dict[str, Any], out: Path, client: ImageClient, log: Callable[[str], None]) -> Dict[str, str]:
+    """Draw each scene with only its characters' refs. Returns {scene_id: "ok"|"blocked"|"failed"|"budget"}."""
+    status = {}
+    seed = seed_of(s)
+    for sc in s.get("scenes", []):
+        dst = out / f"{sc['id']}.png"
+        if dst.exists():
+            status[sc["id"]] = "ok"
+            continue
+        prompt, refs = castmod.scene_prompt(sc["action"], sc.get("characters", []))
+        try:
+            client.generate(prompt, dst, refs=refs, size=(896, 1600), seed=seed % 997)
+            status[sc["id"]] = "ok"
+        except SafetyBlocked:
+            status[sc["id"]] = "blocked"
+            log(f"scene {sc['id']} blocked by the safety filter: replaced, not reworded")
+        except BudgetExceeded as e:
+            status[sc["id"]] = "budget"
+            log(str(e))
+        except ImageError as e:
+            status[sc["id"]] = "failed"
+            log(f"scene {sc['id']} failed: {str(e)[:200]}")
+    return status
+
+
+def substitute_missing(s: Dict[str, Any], status: Dict[str, str]) -> List[str]:
+    """Design around missing scenes: reuse the closest drawn scene with the same characters, else any drawn scene.
+
+    If no scene exists at all, scene beats fall back to placeholder art and the episode cannot pass (reported).
+    """
+    ok = [sc for sc in s.get("scenes", []) if status.get(sc["id"]) == "ok"]
+    notes = []
+    by_id = {sc["id"]: sc for sc in s.get("scenes", [])}
+    for b in s["beats"]:
+        sid = b.get("scene")
+        if sid and status.get(sid) != "ok":
+            want = set(by_id.get(sid, {}).get("characters", []))
+            best = max(ok, key=lambda sc: len(want & set(sc.get("characters", []))), default=None)
+            if best:
+                b["scene"] = best["id"]
+                notes.append(f"beat {b['c']}: scene {sid} -> {best['id']}")
+    return notes
+
+
+def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_voices: Optional[Dict] = None,
+            image_client: Optional[ImageClient] = None, log: Callable[[str], None] = print) -> Dict[str, Any]:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    errs = scriptmod.validate(s)
+    if errs:
+        return {"ok": False, "stage": "validate", "issues": errs}
+    s = json.loads(json.dumps(s))
+    scenes = Path(opts.scenes_dir) if opts.scenes_dir else out / "scenes"
+    scenes.mkdir(parents=True, exist_ok=True)
+    status: Dict[str, str] = {}
+    sub_notes: List[str] = []
+    if opts.draw_scenes:
+        status = draw_scenes(s, scenes, image_client or ImageClient(), log)
+        sub_notes = substitute_missing(s, status)
+    # voices
+    lines = scriptmod.all_lines(s)
+    vr = voices.synthesize(lines, out / "voice", cast=cast_voices, engine=opts.voice_engine)
+    durs = vr.durations
+    tl = director.build(s, durs)
+    fit = director.fit_report(tl)
+    if fit["speed_needed"] > 1.0:
+        factor = fit["speed_needed"] + 0.01
+        if factor <= opts.max_speedup:
+            durs = voices.retime(vr.paths, factor)
+            tl = director.build(s, durs)
+            fit = director.fit_report(tl)
+            log(f"voices sped up x{factor:.2f} to fit")
+        else:
+            return {"ok": False, "stage": "fit", "issues": [f"script too long: {fit['duration']:.1f}s needs x{factor:.2f}"
+                                                           " speed-up; shorten it"], "fit": fit,
+                    "voice_engines": vr.engines}
+    page = render.prepare(tl, out / "page", scenes_dir=scenes)
+    silent = out / "silent.mp4"
+    cover = out / "cover.jpg"
+    rr = render.render(page, mp4=silent, cover=cover, cover_t=min(1.2, tl["beats"][0]["dur"] - 0.2))
+    wav = out / "mix.wav"
+    mx = mix(tl["END"], tl["VO"], vr.paths, tl["CUES"], wav, seed=seed_of(s))
+    final = out / "reel.mp4"
+    mux(silent, wav, final)
+    q = check(final, rr, vr.engines, fit, mx["speech_ratio"])
+    if any(v != "ok" for v in status.values()):
+        q["issues"].append(f"scenes not drawn: {status}")
+        if not any(v == "ok" for v in status.values()):
+            q["craft_pass"] = False
+            q["blocking"].append("no_scenes")
+    (out / "timeline.json").write_text(json.dumps(tl, ensure_ascii=False, indent=1))
+    result = {"ok": True, "stage": "done", "mp4": str(final), "cover": str(cover), "qa": q, "fit": fit,
+              "voice_engines": vr.engines, "voice_notes": vr.notes, "scene_status": status,
+              "scene_substitutions": sub_notes, "duration": q["duration"]}
+    (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
+    return result

@@ -1,0 +1,22 @@
+name: Tests
+
+# Python suite on every push/PR (no API calls: all HTTP is faked in tests).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install numpy pillow soundfile
+      - run: python -m unittest discover -s tests -v

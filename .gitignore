@@ -55,3 +55,6 @@ keys.txt
 .env.*
 output/
 work/
+models/
+work/
+assets/characters/source/
