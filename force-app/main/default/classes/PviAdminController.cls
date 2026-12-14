@@ -35,8 +35,68 @@ public without sharing class PviAdminController {
             'playbook' => pb, 'byStatus' => byStatus, 'neuronsToday' => led.isEmpty() ? 0 : led[0].Neurons__c,
             'ttsToday' => led.isEmpty() ? 0 : led[0].TTS_Calls__c, 'llmCalls24h' => llmToday, 'newSignals' => newSignals,
             'posted24h' => posted24, 'health' => health(), 'postInstagram' => PviGuard.canPost('Instagram', Datetime.now()).reason,
-            'postYouTube' => PviGuard.canPost('YouTube', Datetime.now()).reason
+            'postYouTube' => PviGuard.canPost('YouTube', Datetime.now()).reason, 'now' => now(pb)
         };
+    }
+
+    /** "Right now": the latest episode in plain words, its step, and live factory progress. */
+    public static Map<String, Object> now(Playbook__c pb) {
+        List<Episode__c> rows = [SELECT Id, Name, Hook__c, Status__c, Final_Render__c, Owner_Approved__c, Retry_After__c, Progress__c,
+                                    Progress_At__c, Run_URL__c, Log__c, LastModifiedDate, Decision_Reason__c, Rewrite_Count__c
+                                 FROM Episode__c ORDER BY LastModifiedDate DESC LIMIT 1];
+        if (rows.isEmpty()) {
+            return new Map<String, Object>{ 'text' => 'Nothing yet. The next reel starts at 2:00 PM.', 'busy' => false, 'step' => 0 };
+        }
+        Episode__c e = rows[0];
+        Boolean agents = [SELECT COUNT() FROM AsyncApexJob WHERE ApexClass.Name = 'PviFlowJob'
+                          AND Status IN ('Queued', 'Preparing', 'Processing', 'Holding')] > 0;
+        Boolean auto = pb != null && pb.Auto_Approve__c;
+        Boolean waiting = e.Retry_After__c != null && e.Retry_After__c > Datetime.now();
+        String s = e.Status__c, text, detail = '';
+        Integer step = 0;
+        Boolean busy = true;
+        if (s == 'Planned') {
+            text = '🔎 Picking today\'s story from the news'; step = 1;
+        } else if (s == 'Writing') {
+            text = '✍️ Writing the script' + (e.Rewrite_Count__c > 0 ? ' (rewrite ' + e.Rewrite_Count__c + ')' : ''); step = 3;
+        } else if (s == 'In Review') {
+            text = '🧐 Critic and showrunner are reviewing the script'; step = 4;
+        } else if (s == 'Approved' && waiting) {
+            text = '⏸ Final voice paused: the free Gemini quota is used up'; step = 7; busy = false;
+            detail = 'It resumes by itself after the daily reset.';
+        } else if (s == 'Approved') {
+            text = e.Final_Render__c ? '🎙 Starting the final reel with Gemini voices' : '🎬 Starting the preview reel'; step = e.Final_Render__c ? 7 : 5;
+            detail = 'GitHub picks it up within a few minutes.';
+        } else if (s == 'Rendering') {
+            text = e.Final_Render__c ? '🎙 Making the final reel' : '🎬 Making the preview reel'; step = e.Final_Render__c ? 7 : 5;
+        } else if (s == 'Rendered') {
+            text = '🧐 The showrunner is checking the reel'; step = 5;
+        } else if (s == 'Ready' && !e.Final_Render__c) {
+            text = '👀 Preview ready: watch it and tap Approve'; step = 6; busy = false;
+        } else if (s == 'Ready') {
+            text = (e.Owner_Approved__c || auto) ? '✅ Final reel ready: it posts at the next slot' : '✅ Final reel ready: tap Approve to post';
+            step = 8; busy = false;
+        } else if (s == 'Posted') {
+            text = '📣 Posted'; step = 10; busy = false;
+        } else if (s == 'Held') {
+            text = '✋ Held: it needs you'; busy = false; detail = e.Decision_Reason__c;
+        } else {
+            text = s; busy = false; detail = e.Decision_Reason__c;
+        }
+        if (busy && (s == 'Planned' || s == 'Writing' || s == 'In Review') && !agents) {
+            detail = 'Waiting for the AI agents to start (within a few minutes).';
+        }
+        List<String> lines = String.isBlank(e.Log__c) ? new List<String>() : e.Log__c.split('\n');
+        List<String> last = new List<String>();
+        for (Integer i = lines.size() - 1; i >= 0 && last.size() < 4; i--) {
+            if (String.isNotBlank(lines[i])) {
+                last.add(lines[i]);
+            }
+        }
+        return new Map<String, Object>{ 'id' => e.Id, 'name' => e.Name, 'hook' => e.Hook__c, 'status' => s, 'text' => text,
+            'detail' => detail, 'busy' => busy, 'step' => step, 'agents' => agents,
+            'progress' => s == 'Rendering' ? e.Progress__c : null, 'progressAt' => e.Progress_At__c,
+            'updated' => e.LastModifiedDate, 'runUrl' => e.Run_URL__c, 'retryAfter' => e.Retry_After__c, 'log' => last };
     }
 
     /** Start the GitHub factory now (pump runs the agents as the integration user, then renders). */

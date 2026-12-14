@@ -36,6 +36,29 @@ function fmt(dt) {
     }
 }
 
+const STEPS = ['News', 'Story', 'Facts', 'Script', 'Review', 'Preview', 'Your OK', 'Final voice', 'Ready', 'Posted'];
+
+function ago(dt) {
+    if (!dt) return '';
+    const s = Math.max(0, Math.round((Date.now() - new Date(dt).getTime()) / 1000));
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.round(s / 60) + ' min ago';
+    return Math.round(s / 3600) + ' h ago';
+}
+
+function nextAt(hhmmList) {
+    // next IST wall-clock time from "21:00, 13:00" -> "9:00 PM today/tomorrow"
+    const nowIst = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000);
+    const mins = nowIst.getHours() * 60 + nowIst.getMinutes();
+    const slots = (hhmmList || '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}$/.test(x))
+        .map((x) => Number(x.split(':')[0]) * 60 + Number(x.split(':')[1])).sort((a, b) => a - b);
+    if (!slots.length) return '';
+    const next = slots.find((m) => m > mins);
+    const m = next !== undefined ? next : slots[0];
+    const h = Math.floor(m / 60), mm = String(m % 60).padStart(2, '0');
+    return (h % 12 || 12) + ':' + mm + (h < 12 ? ' AM' : ' PM') + (next !== undefined ? ' today' : ' tomorrow');
+}
+
 function parse(s) {
     try {
         return s ? JSON.parse(s) : null;
@@ -47,6 +70,7 @@ function parse(s) {
 export default class PviAdmin extends LightningElement {
     tab = 'today';
     @track ov;
+    @track now;
     @track list = [];
     @track runsList = [];
     @track ep;
@@ -59,6 +83,22 @@ export default class PviAdmin extends LightningElement {
     loggedIn = false;
     checking = true;
     loginError;
+
+    disconnectedCallback() {
+        clearInterval(this._timer);
+    }
+
+    get nowCls() { return 'card now' + (this.now && this.now.busy ? ' busy' : ''); }
+
+    autoRefresh() {
+        clearInterval(this._timer);
+        if (this.now && this.now.busy) {
+            // eslint-disable-next-line @lwc/lwc/no-async-operation
+            this._timer = setInterval(() => {
+                if (this.tab === 'today' && !this.ep && !this.busy) this.load();
+            }, 20000);
+        }
+    }
 
     async connectedCallback() {
         this.token = readToken();
@@ -161,6 +201,19 @@ export default class PviAdmin extends LightningElement {
                 healthRows: (o.health || []).map((h, i) => ({ ...h, key: 'h' + i, cls: 'hl ' + h.level }))
             };
             this.pb = { ...pb };
+            const n = o.now || {};
+            const stepNo = n.step || 0;
+            this.now = {
+                ...n,
+                updatedAgo: ago(n.progressAt && n.status === 'Rendering' ? n.progressAt : n.updated),
+                hasProgress: !!n.progress, hasRun: !!n.runUrl, hasDetail: !!n.detail,
+                logRows: (n.log || []).map((t, i) => ({ key: 'n' + i, t })),
+                steps: STEPS.map((label, i) => ({ key: 's' + i, label,
+                    cls: 'st ' + (stepNo === 0 ? '' : (i < stepNo ? 'done' : (i === stepNo ? 'cur' : ''))) })),
+                nextPost: nextAt(pb.Post_Times_IST__c), nextReel: nextAt('14:00'),
+                postingOn: pb.Posting_Enabled__c && !pb.Paused__c
+            };
+            this.autoRefresh();
             if (this.tab === 'test' || this.tab === 'episodes') {
                 await this.loadList();
             }

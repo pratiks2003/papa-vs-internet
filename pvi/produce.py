@@ -86,7 +86,9 @@ def substitute_missing(s: Dict[str, Any], status: Dict[str, str]) -> List[str]:
 
 
 def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_voices: Optional[Dict] = None,
-            image_client: Optional[ImageClient] = None, log: Callable[[str], None] = print) -> Dict[str, Any]:
+            image_client: Optional[ImageClient] = None, log: Callable[[str], None] = print,
+            progress: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
+    step = progress or (lambda t: None)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     errs = scriptmod.validate(s)
@@ -96,6 +98,7 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
     # voices first: they are free in previews, and nothing else is spent if the story doesn't fit
     lines = scriptmod.all_lines(s)
     engine = "gemini" if opts.final else opts.voice_engine
+    step(f"Making the voices ({len(lines)} lines, {'Gemini' if opts.final else 'free draft voice'})")
     try:
         vr = voices.synthesize(lines, out / "voice", cast=cast_voices, engine=engine, cache_dir=opts.voice_cache)
     except voices.GeminiIncomplete as e:
@@ -132,19 +135,23 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
     status: Dict[str, str] = {}
     sub_notes: List[str] = []
     if opts.draw_scenes:
+        step("Drawing the scenes")
         status = draw_scenes(s, scenes, image_client or ImageClient(), log)
         sub_notes = substitute_missing(s, status)
         if sub_notes:
             tl = director.build(s, durs)      # same voice timing, swapped scene pictures
             fit = director.fit_report(tl)
+    step(f"Rendering the video ({fit['duration']:.0f} s)")
     page = render.prepare(tl, out / "page", scenes_dir=scenes)
     silent = out / "silent.mp4"
     cover = out / "cover.jpg"
     rr = render.render(page, mp4=silent, cover=cover, cover_t=min(1.2, tl["beats"][0]["dur"] - 0.2))
+    step("Mixing music and sound")
     wav = out / "mix.wav"
     mx = mix(tl["END"], tl["VO"], vr.paths, tl["CUES"], wav, seed=seed_of(s))
     final = out / "reel.mp4"
     mux(silent, wav, final)
+    step("Quality check")
     q = check(final, rr, vr.engines, fit, mx["speech_ratio"])
     if any(v not in ("ok", "unused") for v in status.values()):
         q["issues"].append(f"scenes not drawn: {status}")

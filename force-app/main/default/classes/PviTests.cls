@@ -339,6 +339,26 @@ private class PviTests {
     }
 
     @IsTest
+    static void rightNowCardShowsLiveProgress() {
+        Episode__c e = new Episode__c(Name = 'live', Status__c = 'Rendering', Final_Render__c = true, Hook__c = 'PAPA!',
+            Log__c = 'a\nb\nc', Script_JSON__c = SCRIPT);
+        insert e;
+        PviApi.renderProgress(new Map<String, Object>{ 'episode' => e.Id, 'text' => 'Rendering the video (52 s)',
+            'run_url' => 'https://github.com/x/runs/1' });
+        Map<String, Object> n = (Map<String, Object>) PviAdminController.overview(tok()).get('now');
+        System.assertEquals('🎙 Making the final reel', n.get('text'));
+        System.assertEquals('Rendering the video (52 s)', n.get('progress'));
+        System.assertEquals(7, n.get('step'));
+        System.assertEquals(true, n.get('busy'));
+        System.assertEquals('https://github.com/x/runs/1', n.get('runUrl'));
+        System.assertEquals(3, ((List<String>) n.get('log')).size());
+        update new Episode__c(Id = e.Id, Status__c = 'Approved', Retry_After__c = Datetime.now().addHours(5));
+        n = (Map<String, Object>) PviAdminController.overview(tok()).get('now');
+        System.assert(String.valueOf(n.get('text')).contains('paused'), n);
+        System.assertEquals(false, n.get('busy'));
+    }
+
+    @IsTest
     static void loginTokensAndLockout() {
         PviAuth.setPassword('PVI ', 'secret-1');
         Map<String, Object> r = PviAdminController.login('pvi', 'secret-1');

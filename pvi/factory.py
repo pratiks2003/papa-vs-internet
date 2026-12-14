@@ -120,8 +120,15 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
     # Gemini is used only for the final render; previews use the free voice. Scenes and Gemini lines are cached
     # (actions/cache keeps work/cache between runs) so the final reuses the preview's pictures and retries are free.
     opts = Options(voice_engine="kokoro", final=final, scenes_dir=CACHE / "scenes" / ep, voice_cache=CACHE / "voices")
+    def progress(text: str) -> None:
+        try:
+            sf.post("render/progress", {"episode": ep, "text": text, "run_url": run_url})
+        except Exception:  # noqa: BLE001 - progress is nice to have, never a reason to fail
+            pass
+    progress("Starting " + ("the final reel" if final else "the preview reel"))
     try:
-        res = produce(job["script"], out, opts, cast_voices=voices, image_client=ImageClient(led), log=log)
+        res = produce(job["script"], out, opts, cast_voices=voices, image_client=ImageClient(led), log=log,
+                      progress=progress)
     except Exception as e:  # noqa: BLE001 - infrastructure error: report, Salesforce decides
         sf.post("render/result", {"episode": ep, "ok": False, "stage": "render", "error": str(e)[:900], "run_url": run_url})
         raise
@@ -137,6 +144,7 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
                                   "run_url": run_url})
         log(f"script rejected at {res.get('stage')}: {res.get('issues')}")
         return {"rendered": False, "episode": ep}
+    progress("Uploading the reel")
     slug = f"{ep}-{secrets.token_hex(4)}"
     urls = publish_media({"reel.mp4": Path(res["mp4"]), "cover.jpg": Path(res["cover"])}, slug)
     sc = job["script"]

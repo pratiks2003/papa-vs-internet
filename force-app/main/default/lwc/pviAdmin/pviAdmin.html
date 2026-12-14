@@ -33,6 +33,22 @@
         <!-- TODAY -->
         <template lwc:if={isToday}>
             <template lwc:if={ov}>
+                <template lwc:if={now}>
+                    <section class={nowCls}>
+                        <h2>Right now <span class="ago">{now.updatedAgo}</span></h2>
+                        <div class="nowtext">{now.text}</div>
+                        <template lwc:if={now.hasProgress}><div class="prog"><span class="dot"></span>{now.progress}</div></template>
+                        <template lwc:if={now.hasDetail}><div class="small">{now.detail}</div></template>
+                        <template lwc:if={now.hook}><div class="nowhook">“{now.hook}”</div></template>
+                        <div class="steps">
+                            <template for:each={now.steps} for:item="s"><span key={s.key} class={s.cls}>{s.label}</span></template>
+                        </div>
+                        <template for:each={now.logRows} for:item="l"><div key={l.key} class="logline">{l.t}</div></template>
+                        <div class="row2"><span>Next post</span><b>{now.nextPost}</b></div>
+                        <div class="row2"><span>Next new reel</span><b>{now.nextReel}</b></div>
+                        <template lwc:if={now.hasRun}><a class="small" href={now.runUrl} target="_blank">Open the factory run on GitHub ↗</a></template>
+                    </section>
+                </template>
                 <section class="card">
                     <h2>Needs you</h2>
                     <template for:each={ov.healthRows} for:item="h">

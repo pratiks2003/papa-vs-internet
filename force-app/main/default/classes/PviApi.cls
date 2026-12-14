@@ -54,6 +54,8 @@ global with sharing class PviApi {
             out = tick();
         } else if (path == 'render/result') {
             out = renderResult(body);
+        } else if (path == 'render/progress') {
+            out = renderProgress(body);
         } else if (path == 'post/result') {
             out = postResult(body);
         } else if (path == 'metrics') {
@@ -161,6 +163,17 @@ global with sharing class PviApi {
             'is_test' => e.Is_Test__c, 'final' => e.Final_Render__c, 'script' => JSON.deserializeUntyped(e.Script_JSON__c), 'voices' => voices() };
     }
 
+    /** The factory reports each stage so the admin site can show it live. */
+    public static Map<String, Object> renderProgress(Map<String, Object> b) {
+        Episode__c e = new Episode__c(Id = PviJson.str(b, 'episode', null), Progress__c = PviJson.cut(PviJson.str(b, 'text', ''), 255),
+            Progress_At__c = Datetime.now());
+        if (String.isNotBlank(PviJson.str(b, 'run_url', null))) {
+            e.Run_URL__c = PviJson.cut(PviJson.str(b, 'run_url', null), 255);
+        }
+        update e;
+        return new Map<String, Object>{ 'ok' => true };
+    }
+
     /** Gemini free quota resets at midnight Pacific (08:00 UTC in winter, 07:00 in summer): use 08:10 UTC. */
     public static Datetime nextGeminiReset(Datetime now) {
         Datetime t = Datetime.newInstanceGmt(now.dateGmt(), Time.newInstance(8, 10, 0, 0));
@@ -174,6 +187,7 @@ global with sharing class PviApi {
         String stage = PviJson.str(b, 'stage', '');
         Map<String, Object> qa = PviJson.obj(b, 'qa');
         e.Run_URL__c = PviJson.cut(PviJson.str(b, 'run_url', null), 255);
+        e.Progress__c = null;
         if (ok) {
             e.Video_URL__c = PviJson.cut(PviJson.str(b, 'video_url', null), 255);
             e.Cover_URL__c = PviJson.cut(PviJson.str(b, 'cover_url', null), 255);
