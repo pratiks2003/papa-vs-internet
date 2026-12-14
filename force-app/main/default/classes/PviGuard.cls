@@ -70,7 +70,7 @@ public without sharing class PviGuard {
     /** May this episode be posted (owner approval, QA, not a fallback voice)? */
     public static Verdict episodeOk(Episode__c e) {
         Playbook__c pb = playbook();
-        if (e.Status__c != 'Ready') {
+        if (e.Status__c != 'Ready' && e.Status__c != 'Posted') {   // Posted: may still be due on the other platform
             return new Verdict(false, 'episode not ready');
         }
         if (!e.Owner_Approved__c && !(pb != null && pb.Auto_Approve__c)) {

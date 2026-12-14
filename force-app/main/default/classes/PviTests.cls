@@ -125,6 +125,8 @@ private class PviTests {
         System.assertEquals(id, (Id) PviApi.postNext('Instagram').get('episode'));
         PviApi.postResult(new Map<String, Object>{ 'episode' => id, 'platform' => 'Instagram', 'ok' => true, 'external_id' => 'ig1' });
         System.assertEquals('Posted', ep(id).Status__c);
+        System.assertEquals(id, (Id) PviApi.postNext('YouTube').get('episode'), 'posted on Instagram, still due on YouTube');
+        System.assertEquals(null, PviApi.postNext('Instagram').get('episode'), 'never posts the same reel twice');
         // 90-minute gap
         PviGuard.Verdict v = PviGuard.canPost('Instagram', Datetime.now());
         System.assert(!v.allowed && v.reason.contains('min'), v.reason);

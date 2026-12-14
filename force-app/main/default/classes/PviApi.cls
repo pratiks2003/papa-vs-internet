@@ -244,7 +244,7 @@ global with sharing class PviApi {
         }
         for (Episode__c e : [SELECT Id, Name, Status__c, Owner_Approved__c, Craft_Pass__c, Fact_OK__c, Voice_Fallback__c, Final_Render__c,
                                  Scheduled_For__c, Video_URL__c, Cover_URL__c, IG_Caption__c, YT_Title__c, YT_Description__c, YT_Tags__c
-                             FROM Episode__c WHERE Status__c = 'Ready' ORDER BY Scheduled_For__c NULLS LAST, CreatedDate LIMIT 20]) {
+                             FROM Episode__c WHERE Status__c IN ('Ready', 'Posted') ORDER BY Scheduled_For__c NULLS LAST, CreatedDate LIMIT 20]) {
             if (done.contains(e.Id)) {
                 continue;
             }
