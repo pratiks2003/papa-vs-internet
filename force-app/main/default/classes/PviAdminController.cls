@@ -139,6 +139,10 @@ public without sharing class PviAdminController {
         if (ghErr > 0) {
             out.add(new Map<String, String>{ 'level' => 'error', 'text' => ghErr + ' GitHub start(s) failed in 24 h: the GitHub token may have expired' });
         }
+        System.OrgLimit st = PviFlow.storageLimit();
+        if (st != null && st.getLimit() > 0 && st.getValue() * 10 > st.getLimit() * 8) {
+            out.add(new Map<String, String>{ 'level' => 'warn', 'text' => 'Salesforce storage ' + st.getValue() + ' of ' + st.getLimit() + ' MB used: nightly cleanup is on short windows' });
+        }
         if (out.isEmpty()) {
             out.add(new Map<String, String>{ 'level' => 'ok', 'text' => 'All good. Nothing needs you.' });
         }

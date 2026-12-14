@@ -433,6 +433,34 @@ private class PviTests {
     }
 
     @IsTest
+    static void cleanupKeepsStorageSmall() {
+        Datetime old = Datetime.now().addDays(-200);
+        Episode__c held = new Episode__c(Name = 'old held', Status__c = 'Held');
+        Episode__c posted = new Episode__c(Name = 'old posted', Status__c = 'Posted');
+        Episode__c waiting = new Episode__c(Name = 'old ready', Status__c = 'Ready');
+        insert new List<Episode__c>{ held, posted, waiting };
+        Agent_Run__c run = new Agent_Run__c(Agent__c = 'x', Status__c = 'ok');
+        Agent_Run__c fresh = new Agent_Run__c(Agent__c = 'y', Status__c = 'ok');
+        Scam_Signal__c used = new Scam_Signal__c(Name = 'u', Status__c = 'Used');
+        Login_Attempt__c la = new Login_Attempt__c(Ok__c = true);
+        Social_Post__c sp = new Social_Post__c(Episode__c = posted.Id, Platform__c = 'Instagram', Status__c = 'Posted');
+        insert new List<SObject>{ run, fresh, used, la, sp };
+        for (SObject o : new List<SObject>{ held, posted, waiting, run, used, la, sp }) {
+            Test.setCreatedDate(o.Id, old);
+        }
+        Test.startTest();
+        Integer n = PviFlow.cleanup();
+        Test.stopTest();
+        System.assertEquals(1, [SELECT COUNT() FROM Episode__c], 'only the episode still waiting to post stays');
+        System.assertEquals('Ready', [SELECT Status__c FROM Episode__c].Status__c);
+        System.assertEquals(0, [SELECT COUNT() FROM Social_Post__c], 'Social_Post__c');
+        System.assertEquals(0, [SELECT COUNT() FROM Scam_Signal__c WHERE Status__c = 'Used'], 'old used signal goes; fresh setup signal stays');
+        System.assertEquals(0, [SELECT COUNT() FROM Login_Attempt__c], 'Login_Attempt__c');
+        System.assertEquals(1, [SELECT COUNT() FROM Agent_Run__c WHERE Agent__c = 'y'], 'fresh logs stay');
+        System.assert(n >= 5);
+    }
+
+    @IsTest
     static void schedulerAndCleanup() {
         insert new Agent_Run__c(Agent__c = 'x', Status__c = 'ok');
         Test.startTest();

@@ -353,13 +353,50 @@ public without sharing class PviFlow {
         return 'strategy updated, ' + ls.size() + ' lessons';
     }
 
+    /**
+     * Nightly retention, so the 5 MB data limit (about 2 KB a record) holds for years.
+     * Steady state is about 1,300 records (~2.6 MB). If storage still passes 70 %, every window halves.
+     * Keeps: Characters, Sources, Playbook, Lessons, and any episode still on its way to posting.
+     */
     public static Integer cleanup() {
-        Datetime cutoff = Datetime.now().addDays(-14);
-        List<Agent_Run__c> runs = [SELECT Id FROM Agent_Run__c WHERE CreatedDate < :cutoff LIMIT 5000];
-        Date old = Date.today().addDays(-21);
-        List<Scam_Signal__c> sigs = [SELECT Id FROM Scam_Signal__c WHERE Status__c IN ('New', 'Rejected', 'Stale') AND Published__c < :old LIMIT 5000];
-        delete runs;
-        delete sigs;
-        return runs.size() + sigs.size();
+        Integer f = storageTight() ? 2 : 1;
+        Datetime now = Datetime.now();
+        Integer n = 0;
+        n += purge([SELECT Id FROM Agent_Run__c WHERE CreatedDate < :now.addDays(-14 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Login_Attempt__c WHERE CreatedDate < :now.addDays(-14 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Scam_Signal__c WHERE Status__c != 'Used' AND CreatedDate < :now.addDays(-14 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Scam_Signal__c WHERE Status__c = 'Used' AND CreatedDate < :now.addDays(-90 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Usage_Ledger__c WHERE CreatedDate < :now.addDays(-60 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Episode__c WHERE Status__c IN ('Held', 'Rejected', 'Failed', 'Planned', 'Writing', 'In Review')
+            AND CreatedDate < :now.addDays(-30 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Episode__c WHERE Status__c = 'Posted' AND CreatedDate < :now.addDays(-120 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Social_Post__c WHERE CreatedDate < :now.addDays(-120 / f) LIMIT 2000]);
+        n += purge([SELECT Id FROM Topic_Memory__c WHERE CreatedDate < :now.addDays(-180 / f) LIMIT 2000]);
+        PviLlm.log('Cleanup', 'ok', null, null, null, 'deleted ' + n + ' old records' + (f > 1 ? ' (storage over 70 %: short windows)' : ''), null, null, 0);
+        PviLlm.flush();
+        return n;
+    }
+
+    /** True when org data storage is over 70 % used. */
+    public static Boolean storageTight() {
+        System.OrgLimit l = storageLimit();
+        return l != null && l.getLimit() > 0 && l.getValue() * 10 > l.getLimit() * 7;
+    }
+
+    public static System.OrgLimit storageLimit() {
+        try {
+            return OrgLimits.getMap().get('DataStorageMB');
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Integer purge(List<SObject> rows) {
+        if (rows.isEmpty()) {
+            return 0;
+        }
+        delete rows;
+        Database.emptyRecycleBin(rows);   // deleted rows leave the recycle bin at once
+        return rows.size();
     }
 }
