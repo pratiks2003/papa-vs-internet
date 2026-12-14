@@ -2,8 +2,10 @@ name: Post (guarded)
 
 # OFF by default. Three switches must all be on: repo variable PVI_POSTING=on, Playbook posting enabled and not
 # paused (Salesforce), and the episode approved by the owner. Meta calls happen only here (GitHub Actions).
-# Manual only until the owner approves Episode 1 and asks for a schedule.
+# Nightly slot 21:00 IST (owner's choice). The guard still decides: nothing posts unless all three switches are on.
 on:
+  schedule:
+    - cron: "30 15 * * *"     # 21:00 IST (GitHub can start a few minutes late)
   workflow_dispatch:
     inputs:
       platform:
@@ -35,4 +37,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pvi.factory post --platform ${{ inputs.platform }}
+      - name: Post (manual run)
+        if: github.event_name == 'workflow_dispatch'
+        run: python -m pvi.factory post --platform ${{ inputs.platform }}
+      - name: Post (21:00 IST slot)
+        if: github.event_name == 'schedule'
+        run: |
+          python -m pvi.factory post --platform Instagram
+          python -m pvi.factory post --platform YouTube
