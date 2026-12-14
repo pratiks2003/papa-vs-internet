@@ -17,7 +17,7 @@ permissions:
 jobs:
   pump:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       SF_AUTH_URL: ${{ secrets.SF_AUTH_URL }}
       CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
