@@ -19,9 +19,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 from . import ROOT, WORK, env, news, seo
-from .ledger import Ledger
-from .images import ImageClient
-from .produce import Options, produce
 from .sfapi import Salesforce
 
 REPO = "pratiks2003/papa-vs-internet"
@@ -94,6 +91,10 @@ def publish_media(files: Dict[str, Path], slug: str) -> Dict[str, str]:
 
 
 def render_next(sf: Salesforce) -> Dict[str, Any]:
+    # render-only imports (numpy etc.) stay here so posting runs on a bare Python runner
+    from .images import ImageClient
+    from .ledger import Ledger
+    from .produce import Options, produce
     job = sf.get("render/next")
     ep = job.get("episode")
     if not ep:
