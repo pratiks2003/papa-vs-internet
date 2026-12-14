@@ -18,7 +18,7 @@ notifications {clock: "9:41", date, items: [{app, title, text}]}
 split         {phone: {app?, balance?, after?, otp_text?, otp_at: line-index, debit_at?: line-index, debit_text?}, laptop: {label, badge}}   phone vs scammer's laptop (screen sharing)
 diagram       {title, packet (emoji), nodes: [{icon, label}] (3-5)}   one node lights up per line
 explain_title {}  with "hold": 1.3                              yellow "EXPLAIN LIKE I'M PAPA" card
-explain       {compare: {left_icon, left, right_icon, right}, points: [{icon, text, at: line-index}] (0-2)}   Chintu's everyday comparison
+explain       {compare: {left_icon, left, right_icon, right}, points: [{icon, text, at: line-index}] (0-3)}   Chintu's everyday comparison
 news          {}                                                uses script.news (THIS REALLY HAPPENED card)
 tip           {rule: "SHORT RULE IN CAPS", sub?, cta?}          ends with "Cheated? Call 1930 · cybercrime.gov.in" automatically
 

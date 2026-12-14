@@ -116,6 +116,7 @@ public with sharing class PviAgents {
             + 'least twice; they understand the technology like Papa finally does; they remember ONE rule; they want to send it '
             + 'to their parents. It must feel like TODAY (real dated case). Natural, everyday English, the way a real modern family talks: no stereotyped accents, phrases or caricature (at most an occasional Hindi word where a real family would use one).\n\n'
             + 'CAST\n' + cast() + '\n\nHARD RULES\n- LENGTH: whatever makes the story great (usually 30-75 s, never over 90 s). Every line must earn its place: a sharp joke or a clear lesson beats filler.\n'
+            + '- EXPLANATION (owner rule): detailed but easy. Walk through how it really works, step by step: what the scammer sends, what happens inside the phone when Papa taps, why it fools people, and the exact sign to spot it. Use a diagram beat (3-5 nodes, one step per line) after the explain card, plus up to 3 explain points. Words a 60-year-old who never used a computer gets at once: short sentences, one idea per line, everyday comparisons; any tech word (APK, OTP, link, app permission) is explained the moment it is said. Papa can ask the questions the viewer would ask. Clear beats clever here; keep the jokes in the scenes.\n'
             + '- In a scene beat, every family member who speaks must be in that scene\'s characters. Use every scene you define.\n'
             + '- Order: hook -> the scam on a phone screen (chat/sms/call/upi/website/email/notifications/split) -> the freeze '
             + '(fx stop@k + circle@k on the *key word*) -> explain_title (hold 1.3) -> explain (Chintu\'s everyday comparison; '
@@ -138,7 +139,9 @@ public with sharing class PviAgents {
         return 'You are the Comedy and Clarity critic of ' + SHOW + '\n\nGOAL: tell the showrunner honestly how good this script '
             + 'is and exactly what would make it better. Score 0-10 (calibrated: 5 = an average Reel, 7 = good, 9 = exceptional):\n'
             + '- funny: would an Indian family actually laugh? Are the jokes specific to these characters?\n'
-            + '- clarity: does a non-technical parent understand the technology and the rule?\n'
+            + '- clarity: does a non-technical parent understand the technology and the rule? The owner wants a detailed, easy, '
+            + 'step-by-step explanation (how the trick works inside the phone, why it fools people, the exact sign to spot it). '
+            + 'Skipped steps or an unexplained tech word = clarity 6 at most; name the missing step in must_fix.\n'
             + '- hook: does the first 2 seconds stop a stranger scrolling?\n'
             + '- today: does it feel like current news?\n'
             + 'Only craft. Do not judge facts (the fact checker does).\n\nLESSONS\n' + lessons('Critic')
