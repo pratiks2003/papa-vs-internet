@@ -15,7 +15,7 @@ TAIL = 0.28        # breathing room at the end of a beat
 MIN_BEAT = 1.6
 HOOK_MIN = 2.4     # the hook text must sit on screen long enough to read
 END_CARD = 1.2     # last beat (tip / CTA) holds a little longer
-TARGET = (35.0, 45.0)
+TARGET = (25.0, 85.0)   # the story sets the length; speed up only past 85 s (90 s platform cap)
 
 CUE_FOR = {"hook": "boom", "call": "ring", "upi": "lock", "news": "whoosh", "tip": "ding",
            "explain_title": "swoosh", "split": "whoosh"}

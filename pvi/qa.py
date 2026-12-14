@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
 
-MIN_S, MAX_S = 33.0, 47.0    # hard bounds; the target is 35-45 s
+MIN_S, MAX_S = 20.0, 90.0    # platform-safe bounds; the story sets the length (owner's rule)
 
 
 def probe(mp4: Path) -> Dict[str, Any]:
@@ -47,7 +47,7 @@ def check(mp4: Path, render_report: Dict[str, Any], voice_engines: List[str], fi
     checks = {
         "size_ok": v.get("width") == 1080 and v.get("height") == 1920,
         "duration_ok": MIN_S <= dur <= MAX_S,
-        "in_target": 35.0 <= dur <= 45.0,
+        "in_target": 25.0 <= dur <= 80.0,
         "audio_ok": has_audio and vol["mean_db"] > -35 and vol["max_db"] > -6,
         "voice_coverage_ok": speech_ratio >= 0.55,
         "no_black": black < 0.5,

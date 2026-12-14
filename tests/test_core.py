@@ -98,7 +98,7 @@ class DirectorTests(unittest.TestCase):
 
     def test_fit_report(self):
         s = load()
-        tl = director.build(s, [4.0] * len(script.all_lines(s)))
+        tl = director.build(s, [9.0] * len(script.all_lines(s)))
         f = director.fit_report(tl)
         self.assertFalse(f["in_target"])
         self.assertGreater(f["speed_needed"], 1.0)

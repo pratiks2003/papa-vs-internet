@@ -10,9 +10,8 @@ public with sharing class PviValidator {
     public static final Set<String> SPEAKERS = new Set<String>{
         'papa', 'mummy', 'chintu', 'bua', 'narrator', 'scammer', 'scammer_f'
     };
-    public static final Integer MAX_WORDS = 90;
-    public static final Integer MAX_LINES = 9;
-    public static final Integer MAX_LINE_WORDS = 12;
+    // no story-length rules (owner: the story comes first); only a safety ceiling for the 90 s platform cap
+    public static final Integer MAX_WORDS = 220;
     static final Set<String> CAST_KEYS = new Set<String>{ 'papa', 'mummy', 'chintu', 'bua' };
 
     public static List<String> validate(Map<String, Object> s) {
@@ -107,10 +106,6 @@ public with sharing class PviValidator {
                 if (!SPEAKERS.contains(PviJson.str(ln, 'who', ''))) {
                     e.add('beat ' + i + ': unknown speaker ' + PviJson.str(ln, 'who', ''));
                 }
-                Integer lw = text.normalizeSpace().split(' ').size();
-                if (lw > MAX_LINE_WORDS) {
-                    e.add('beat ' + i + ': a ' + PviJson.str(ln, 'who', '') + ' line has ' + lw + ' words (max ' + MAX_LINE_WORDS + '): split the idea or cut words');
-                }
                 if (text.length() > 160) {
                     e.add('beat ' + i + ': line longer than 160 chars');
                 }
@@ -129,11 +124,8 @@ public with sharing class PviValidator {
                 e.add('scene ' + sid + ' is never used: remove it (every scene costs image budget)');
             }
         }
-        if (lineCount > MAX_LINES) {
-            e.add('too many spoken lines (' + lineCount + ', max ' + MAX_LINES + '): merge short reactions');
-        }
         if (words > MAX_WORDS) {
-            e.add('too many spoken words (' + words + ', max ' + MAX_WORDS + ' for 35-45 s)');
+            e.add('too many spoken words (' + words + ', max ' + MAX_WORDS + ' words fits the 90 s limit)');
         }
         if (!kinds.contains('explain')) {
             e.add('needs an explain beat');
