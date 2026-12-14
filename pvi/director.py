@@ -68,8 +68,7 @@ def build(script: Dict[str, Any], durations: Sequence[float]) -> Dict[str, Any]:
         cue = CUE_FOR.get(b["c"])
         if cue:
             cues.append([cue, round(start + (0.1 if b["c"] == "hook" else 0.0), 3)])
-        elif bi > 0:
-            cues.append(["swoosh", round(start, 3)])
+        # ordinary scene changes stay silent: a sound on every cut gets irritating
         out_beats.append({"c": b["c"], "start": round(start, 3), "dur": dur, "lines": lines, "data": data,
                           "scene": b.get("scene"), "fx": fx, "sticker": b.get("sticker")})
         t = start + dur

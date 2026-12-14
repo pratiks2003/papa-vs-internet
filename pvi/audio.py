@@ -16,19 +16,30 @@ def _tone(f, dur, dec, amp=.3):
     return np.sin(2 * np.pi * f * t) * np.exp(-t * dec) * amp
 
 
+def _air(rng, dur, amp, lo=150.0, hi=900.0):
+    """Soft air whoosh: noise kept to a low band (no hiss above ~1 kHz, which sounds like sparks), swelling in and out."""
+    n = int(dur * SR)
+    spec = np.fft.rfft(rng.standard_normal(n))
+    f = np.fft.rfftfreq(n, 1 / SR)
+    band = np.clip((f - lo) / lo, 0, 1) * np.exp(-((np.maximum(f - hi, 0)) / (hi * .5)) ** 2)
+    x = np.fft.irfft(spec * band, n)
+    x = x / (np.max(np.abs(x)) or 1.0)
+    return x * np.hanning(n) * amp
+
+
 def sfx_bank(rng) -> Dict[str, np.ndarray]:
     noise = lambda dur, dec, amp: rng.standard_normal(int(dur * SR)) * np.exp(-np.arange(int(dur * SR)) / (SR * dec)) * amp
     n = lambda d: int(d * SR)
     return {
         "boom": _tone(55, .9, 4, 1.0) + noise(.9, .08, .4),
-        "whoosh": rng.standard_normal(n(.35)) * np.hanning(n(.35)) * .2,
-        "swoosh": rng.standard_normal(n(.2)) * np.hanning(n(.2)) * .14,
+        "whoosh": _air(rng, .45, .22),
+        "swoosh": _air(rng, .3, .14),
         "pop": _tone(880, .12, 40) + _tone(1320, .12, 50, .15),
         "ding": _tone(1318, .8, 5, .3) + _tone(1976, .8, 6, .15),
-        "lock": noise(.1, .01, .5) + _tone(300, .1, 40, .4),
+        "lock": _air(rng, .1, .25, 200.0, 1200.0) + _tone(300, .1, 40, .4),
         "scan": np.concatenate([_tone(1200 + 200 * i, .08, 30, .15) for i in range(6)]),
         "alarm": np.concatenate([_tone(880, .18, 3, .25), _tone(660, .18, 3, .25)] * 2),
-        "tick": noise(.015, .003, .14),
+        "tick": _tone(1500, .03, 120, .1),
         "ring": np.concatenate([np.concatenate([_tone(1000, .4, 1, .18) * (np.sin(np.arange(n(.4)) / SR * 2 * np.pi * 20) > 0),
                                                 np.zeros(n(.2))])] * 2),
     }

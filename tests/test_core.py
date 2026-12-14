@@ -242,5 +242,24 @@ class SeoTests(unittest.TestCase):
         self.assertIn("Source:", y["description"])
 
 
+class SoundTest(unittest.TestCase):
+    def test_no_spark_sounds(self):
+        """Owner found the old noise whooshes irritating (like sparks): no effect may be mostly treble static."""
+        from pvi import audio
+        bank = audio.sfx_bank(np.random.default_rng(3))
+        for name, x in bank.items():
+            p = np.abs(np.fft.rfft(x)) ** 2
+            f = np.fft.rfftfreq(len(x), 1 / audio.SR)
+            self.assertLess(p[f > 3000].sum() / p.sum(), 0.1, name)
+        for name in ("whoosh", "swoosh", "lock", "tick"):
+            self.assertLess(np.abs(bank[name]).max(), 0.5, name)
+
+    def test_plain_scene_changes_are_silent(self):
+        s = {"beats": [{"c": "scene", "lines": [{"who": "papa", "text": "Hello"}]},
+                       {"c": "scene", "lines": [{"who": "papa", "text": "Bye"}]}]}
+        tl = director.build(s, [1.0, 1.0])
+        self.assertNotIn("swoosh", [c[0] for c in tl["CUES"]])
+
+
 if __name__ == "__main__":
     unittest.main()
