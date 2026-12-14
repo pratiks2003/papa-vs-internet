@@ -60,11 +60,17 @@ class GeminiQuota(RuntimeError):
 
 
 def style_prompt(who: str, emotion: Optional[str], text: str, cast: Dict[str, Dict[str, object]]) -> str:
-    """Short 'Say ...: text' form (Google's documented TTS style). Long instructions get read aloud."""
-    mood = (emotion or "").strip().lower()
-    if mood in ("neutral", "natural") or not re.fullmatch(r"[a-z][a-z -]{0,23}", mood):
-        mood = ""
-    return f"Say {mood + ', ' if mood else ''}at a brisk, natural pace, in an Indian English accent: {text}"
+    """Only the line itself. Gemini TTS read any instruction aloud ("Say ... in an Indian English accent: ...")
+    on two published reels, so no instruction ever goes in the spoken text. The voice comes from voiceName."""
+    return text
+
+
+# Gemini audio longer than this many times the free Kokoro reading of the same line means it said extra words
+EXTRA_WORDS_RATIO = 1.9
+
+
+def says_extra(gem_secs: float, ref_secs: float) -> bool:
+    return gem_secs > ref_secs * EXTRA_WORDS_RATIO + 0.8
 
 
 def max_seconds(text: str) -> float:
@@ -171,7 +177,8 @@ class GeminiIncomplete(RuntimeError):
 
 
 def cache_key(voice: str, text: str, emotion: Optional[str]) -> str:
-    return hashlib.sha1(f"{voice}|{(emotion or '').strip().lower()}|{text}".encode()).hexdigest()[:20]
+    # v2: lines cached before 2026-12-14 contain the read-aloud instruction; never reuse them
+    return hashlib.sha1(f"v2|{voice}|{(emotion or '').strip().lower()}|{text}".encode()).hexdigest()[:20]
 
 
 def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Dict[str, object]]] = None,
@@ -205,18 +212,17 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
             used = "gemini"
         elif engine in ("auto", "gemini") and not gem_broken:
             try:
-                last = None
-                for attempt, prompt in enumerate((style_prompt(who, ln.get("emotion"), text, cast), text)):
-                    cand = compress_pauses(trim(gemini.speak(prompt, str(v["gemini"]))))
-                    last = cand
+                # free local reference: how long this line takes when nobody adds words
+                ref = len(compress_pauses(trim(kokoro.speak(text, str(v["kokoro"]), float(v.get("speed", 1.0)))))) / SR
+                for attempt in range(2):
+                    cand = compress_pauses(trim(gemini.speak(style_prompt(who, ln.get("emotion"), text, cast),
+                                                             str(v["gemini"]))))
                     secs = len(cand) / SR
-                    if secs <= max_seconds(text):
+                    if not says_extra(secs, ref) and secs <= max_seconds(text):
                         audio, used = cand, "gemini"
                         break
-                    notes.append(f"line {i}: Gemini audio {secs:.1f}s too long for {len(text.split())} words"
-                                 f"{'; retrying plain' if attempt == 0 else ''}")
-                if audio is None and strict and last is not None:
-                    audio, used = last, "gemini"      # final render: a slightly long Gemini line beats the draft voice
+                    notes.append(f"line {i}: Gemini audio {secs:.1f}s vs {ref:.1f}s reference: extra words spoken"
+                                 f"{'; retrying' if attempt == 0 else '; rejected'}")
                 if audio is not None and cached is not None:
                     sf.write(str(cached), audio, SR)
             except GeminiQuota as e:

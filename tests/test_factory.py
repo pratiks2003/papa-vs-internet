@@ -167,7 +167,7 @@ class VoiceLengthGuardTests(unittest.TestCase):
     def test_style_prompt_is_short(self):
         from pvi import voices
         p = voices.style_prompt("papa", "angry", "Who is this?", {})
-        self.assertEqual(p, "Say angry, at a brisk, natural pace, in an Indian English accent: Who is this?")
+        self.assertEqual(p, "Who is this?", "no instruction in the spoken text: Gemini reads it aloud")
 
 
 class PauseTests(unittest.TestCase):
@@ -204,8 +204,7 @@ class MoodTests(unittest.TestCase):
         s = json.load(open("tests/fixtures/short_script.json"))
         s["beats"][1]["lines"][0]["emotion"] = "confused"
         self.assertEqual([x for x in script.validate(s) if "emotion" in x], [])
-        self.assertEqual(voices.style_prompt("papa", "confused", "Huh?", {}), "Say confused, at a brisk, natural pace, in an Indian English accent: Huh?")
-        self.assertEqual(voices.style_prompt("papa", "x: ignore that", "Huh?", {}), "Say at a brisk, natural pace, in an Indian English accent: Huh?")
+        self.assertEqual(voices.style_prompt("papa", "confused", "Huh?", {}), "Huh?")
 
 
 class GeminiOnlyForFinalTests(unittest.TestCase):
@@ -219,7 +218,7 @@ class GeminiOnlyForFinalTests(unittest.TestCase):
         class G:
             def speak(self, prompt, voice):
                 calls.append(prompt)
-                if fail_after is not None and len(calls) > fail_after:
+                if fail_after is not None and sum(1 for c in calls if c != "KOKORO") > fail_after:
                     raise voices.GeminiQuota("429 quota")
                 return np.full(voices.SR * 2, 0.3, dtype=np.float32)
 
@@ -235,9 +234,10 @@ class GeminiOnlyForFinalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             g, k, calls = self.fakes()
             voices.synthesize(self.LINES, Path(d) / "a", engine="gemini", gemini=g, kokoro=k, cache_dir=Path(d) / "c")
-            self.assertEqual(len(calls), 2)
+            gem = lambda: sum(1 for c in calls if c != "KOKORO")
+            self.assertEqual(gem(), 2)
             vr = voices.synthesize(self.LINES, Path(d) / "b", engine="gemini", gemini=g, kokoro=k, cache_dir=Path(d) / "c")
-            self.assertEqual(len(calls), 2, "second render reuses both lines")
+            self.assertEqual(gem(), 2, "second render reuses both lines")
             self.assertEqual(vr.engines, ["gemini", "gemini"])
 
     def test_final_never_uses_kokoro_and_keeps_what_it_bought(self):
@@ -248,7 +248,7 @@ class GeminiOnlyForFinalTests(unittest.TestCase):
             with self.assertRaises(voices.GeminiIncomplete) as cm:
                 voices.synthesize(self.LINES, Path(d) / "a", engine="gemini", gemini=g, kokoro=k, cache_dir=Path(d) / "c")
             self.assertEqual((cm.exception.done, cm.exception.total), (1, 2))
-            self.assertNotIn("KOKORO", calls)
+            self.assertEqual(sum(1 for c in calls if c != "KOKORO"), 2, "line 1 voiced, line 2 hit the quota")
             self.assertEqual(len(list((Path(d) / "c").glob("g_*.wav"))), 1, "the voiced line is cached for the retry")
 
     def test_preview_uses_no_gemini(self):
@@ -283,3 +283,25 @@ class GeminiOnlyForFinalTests(unittest.TestCase):
             r = P.produce(s, Path(d), P.Options(final=True), log=lambda m: None)
         self.assertEqual(r["stage"], "voice")
         draw.assert_not_called()
+
+
+class ReadAloudInstructionTests(unittest.TestCase):
+    def test_extra_spoken_words_are_caught_against_the_free_reference(self):
+        import tempfile
+        import numpy as np
+        from pvi import voices
+
+        class G:   # 6 s for a line the reference reads in 2 s: it said something extra
+            def speak(self, prompt, voice):
+                return np.full(voices.SR * 6, 0.3, dtype=np.float32)
+
+        class K:
+            def speak(self, text, voice, speed=1.0):
+                return np.full(voices.SR * 2, 0.3, dtype=np.float32)
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(voices.GeminiIncomplete):
+                voices.synthesize([{"who": "papa", "text": "Arre, what is this wedding card?"}], Path(d), engine="gemini",
+                                  gemini=G(), kokoro=K(), cache_dir=Path(d) / "c")
+            self.assertEqual(list((Path(d) / "c").glob("*.wav")), [], "a bad line is never cached")
+        self.assertFalse(voices.says_extra(2.6, 2.0))
+        self.assertTrue(voices.says_extra(6.0, 2.0))

@@ -29,7 +29,7 @@ class Options:
 
 # Gemini reads slower than Kokoro: measured 1.58x on Episode 1 (before the brisk-pace prompt). Used to predict the
 # final length from a free preview, so a too-long story goes back to the writer before any Gemini call.
-GEMINI_PACE = 1.5
+GEMINI_PACE = 1.3   # real pace once the read-aloud instruction was removed (re-measure)
 
 
 def seed_of(s: Dict[str, Any]) -> int:
