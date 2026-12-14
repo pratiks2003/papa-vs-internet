@@ -161,11 +161,8 @@ def daily(sf: Salesforce, test: bool) -> None:
 
 
 def post(sf: Salesforce, platform: str) -> None:
-    """Guarded posting. Three switches must all be on: repo variable PVI_POSTING=on, Playbook posting enabled
-    and not paused (checked by Salesforce), and the episode approved by the owner."""
-    if env.get("PVI_POSTING") != "on":
-        log("posting is OFF (repo variable PVI_POSTING is not 'on'); nothing posted")
-        return
+    """Guarded posting. Salesforce decides (the admin site's Posting switch, Pause, limits, owner approval):
+    post/next returns an episode only when every check passes."""
     nxt = sf.get(f"post/next?platform={platform}")
     if not nxt.get("episode"):
         log(f"nothing to post: {nxt.get('reason')}")

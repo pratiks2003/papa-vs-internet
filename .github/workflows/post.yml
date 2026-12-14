@@ -1,8 +1,8 @@
 name: Post (guarded)
 
-# OFF by default. Three switches must all be on: repo variable PVI_POSTING=on, Playbook posting enabled and not
-# paused (Salesforce), and the episode approved by the owner. Meta calls happen only here (GitHub Actions).
-# Nightly slot 21:00 IST (owner's choice). The guard still decides: nothing posts unless all three switches are on.
+# The admin site's Posting switch is the only control: Salesforce returns an episode to post only when posting is
+# enabled, not paused, within limits, and the reel is owner-approved. Meta calls happen only here (GitHub Actions).
+# Nightly slot 21:00 IST (owner's choice).
 on:
   schedule:
     - cron: "30 15 * * *"     # 21:00 IST (GitHub can start a few minutes late)
@@ -25,7 +25,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PVI_POSTING: ${{ vars.PVI_POSTING }}
       SF_AUTH_URL: ${{ secrets.SF_AUTH_URL }}
       META_SYSTEM_USER_TOKEN: ${{ secrets.META_SYSTEM_USER_TOKEN }}
       IG_USER_ID: ${{ vars.IG_USER_ID }}

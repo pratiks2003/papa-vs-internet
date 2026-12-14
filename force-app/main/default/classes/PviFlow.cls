@@ -11,7 +11,7 @@
  * Rendered                   -> Showrunner render review -> Ready | Approved (rerender) | Writing | Held
  * Ready                      -> owner approves in the admin site -> posting (guarded)
  */
-public with sharing class PviFlow {
+public without sharing class PviFlow {
     public static final Integer MAX_REWRITES = 2;       // every gate needs an exit
     public static final Integer MAX_RENDERS = 3;
     public static final Integer MAX_SCOUT_ATTEMPTS = 3;

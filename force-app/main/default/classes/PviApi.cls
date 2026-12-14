@@ -119,6 +119,10 @@ global with sharing class PviApi {
 
     // ---------- flow ----------
     public static Map<String, Object> tick() {
+        if (UserInfo.getUserType() == 'Guest') {
+            // admin-site visitors can't run the AI agents: the 30-minute scheduler (runs as the owner) picks it up
+            return new Map<String, Object>{ 'queued' => false, 'scheduled' => true };
+        }
         Integer running = [SELECT COUNT() FROM AsyncApexJob WHERE ApexClass.Name = 'PviFlowJob' AND Status IN ('Queued', 'Preparing', 'Processing', 'Holding')];
         if (running == 0) {
             System.enqueueJob(new PviFlowJob(4));

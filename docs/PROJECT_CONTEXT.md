@@ -22,10 +22,12 @@ The `pvi` org is the only Salesforce org this project touches.
 
 ## Hard rules
 
-- Posting stays off until the owner approves Episode 1. Three switches must all be on:
-  1. repo variable `PVI_POSTING=on`
-  2. Playbook posting enabled and not paused
-  3. the episode approved by the owner
+- The admin site's **Posting** switch is the only posting control. A reel posts only when:
+  - posting is enabled and not paused
+  - the reel is Ready and approved by the owner (or auto-approve is on)
+  - it is within the limits
+  - it was voiced by Gemini
+- The post slot is 21:00 IST every night (`post.yml`).
 - At most 6 posts a day, with a 90-minute gap.
 - "API access blocked" from Meta pauses everything. No retries.
 - Never reword a prompt to get past the image safety filter. A blocked scene is swapped for a safe layout.

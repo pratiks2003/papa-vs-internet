@@ -72,18 +72,18 @@ class AuthTests(unittest.TestCase):
 
 
 class PostGuardTests(unittest.TestCase):
-    def test_posting_off_touches_nothing(self):
+    def test_salesforce_says_no_touches_nothing(self):
         sf = mock.Mock()
-        with mock.patch.dict(os.environ, {"PVI_POSTING": "off"}):
+        sf.get.return_value = {"episode": None, "reason": "posting disabled"}
+        with mock.patch.object(instagram, "publish") as pub:
             factory.post(sf, "Instagram")
-        sf.get.assert_not_called()
+        pub.assert_not_called()
         sf.post.assert_not_called()
 
     def test_blocked_stops_and_reports(self):
         sf = mock.Mock()
         sf.get.return_value = {"episode": "a01", "video_url": "https://x/r.mp4", "ig_caption": "c"}
-        with mock.patch.dict(os.environ, {"PVI_POSTING": "on"}), \
-                mock.patch.object(instagram, "publish", side_effect=instagram.InstagramError("API access blocked: x")):
+        with mock.patch.object(instagram, "publish", side_effect=instagram.InstagramError("API access blocked: x")):
             with self.assertRaises(SystemExit) as cm:
                 factory.post(sf, "Instagram")
         self.assertEqual(cm.exception.code, 0)

@@ -20,7 +20,7 @@
 5. **Host:** the MP4 and cover go to GitHub Pages. Salesforce gets the links, the QA result and the SEO captions.
 6. **Review:** the render-review agent marks the episode Ready, sends it back (at most 3 renders) or holds it.
 7. **Owner:** opens the admin site and taps Approve, Hold or Remake.
-8. **Post:** `post.yml` is manual only and guarded. It is OFF.
+8. **Post:** `post.yml` runs at 21:00 IST (Instagram, then YouTube). Salesforce returns a reel only if the admin site's Posting switch is on, posting isn't paused, the reel is approved and it's within the limits.
 
 ## Schedules (Salesforce, converted from IST because the owner's user is in Los Angeles time)
 

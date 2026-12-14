@@ -3,7 +3,7 @@
  * Pause switch, owner approval, max posts per 24 h and minimum gap. Unsent once posted while "paused"
  * through a side path — so there is no other path.
  */
-public with sharing class PviGuard {
+public without sharing class PviGuard {
     public static final Integer DEFAULT_MAX_24H = 6;
     public static final Integer DEFAULT_GAP_MIN = 90;
 

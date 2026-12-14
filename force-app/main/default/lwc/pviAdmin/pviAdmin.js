@@ -242,10 +242,10 @@ export default class PviAdmin extends LightningElement {
             this.toast = 'Write what to change first.';
             return;
         }
-        await this.act(() => remake({ token: this.token, id: this.ep.Id, notes: this.notes }), 'Sent back to the writer with your notes.');
+        await this.act(() => remake({ token: this.token, id: this.ep.Id, notes: this.notes }), 'Sent back to the writer with your notes. The agents pick it up within 30 minutes.');
     }
     async doRequestTest() {
-        await this.act(() => requestTest({ token: this.token }), 'Test episode requested. The agents start now; the render follows on GitHub.');
+        await this.act(() => requestTest({ token: this.token }), 'Test episode requested. The agents start within 30 minutes; the render follows on GitHub.');
     }
 
     async act(fn, msg) {
