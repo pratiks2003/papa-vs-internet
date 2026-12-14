@@ -39,6 +39,11 @@ public without sharing class PviAdminController {
         };
     }
 
+    /** Start the GitHub factory now (pump runs the agents as the integration user, then renders). */
+    static void startFactory() {
+        PviGitHub.start(new List<PviGitHub.Dispatch>{ new PviGitHub.Dispatch('pump.yml', new Map<String, Object>()) });
+    }
+
     /** Things that need the owner, in plain words. */
     public static List<Map<String, String>> health() {
         List<Map<String, String>> out = new List<Map<String, String>>();
@@ -66,6 +71,13 @@ public without sharing class PviAdminController {
         Integer signals = [SELECT COUNT() FROM Scam_Signal__c WHERE CreatedDate = LAST_N_DAYS:2];
         if (signals == 0) {
             out.add(new Map<String, String>{ 'level' => 'warn', 'text' => 'No news fetched in 2 days: check the GitHub "Daily" workflow' });
+        }
+        if (!PviGitHub.hasToken()) {
+            out.add(new Map<String, String>{ 'level' => 'warn', 'text' => 'GitHub trigger not set up: posts and renders rely on GitHub\'s own timer, which skips runs' });
+        }
+        Integer ghErr = [SELECT COUNT() FROM Agent_Run__c WHERE Status__c = 'error' AND Summary__c LIKE 'GitHub %' AND CreatedDate >= :since];
+        if (ghErr > 0) {
+            out.add(new Map<String, String>{ 'level' => 'error', 'text' => ghErr + ' GitHub start(s) failed in 24 h: the GitHub token may have expired' });
         }
         if (out.isEmpty()) {
             out.add(new Map<String, String>{ 'level' => 'ok', 'text' => 'All good. Nothing needs you.' });
@@ -108,6 +120,7 @@ public without sharing class PviAdminController {
             // approving a preview starts the final render with Gemini voices (the only Gemini use)
             update new Episode__c(Id = id, Owner_Approved__c = true, Final_Render__c = true, Status__c = 'Approved',
                 Render_Attempts__c = 0, Retry_After__c = null);
+            startFactory();
         }
     }
 
@@ -125,6 +138,7 @@ public without sharing class PviAdminController {
         update new Episode__c(Id = id, Status__c = 'Writing', Owner_Approved__c = false, Rewrite_Count__c = 0, Final_Render__c = false,
             Critic_JSON__c = null, Feedback__c = PviJson.cut('OWNER NOTES (top priority): ' + notes, 16000));
         PviApi.tick();
+        startFactory();
     }
 
     @AuraEnabled
@@ -132,6 +146,7 @@ public without sharing class PviAdminController {
         PviAuth.require(token);
         Id ep = PviFlow.plan(true);
         PviApi.tick();
+        startFactory();
         return ep;
     }
 

@@ -10,8 +10,8 @@ on:
     inputs:
       platform:
         type: choice
-        options: [Instagram, YouTube]
-        default: Instagram
+        options: [both, Instagram, YouTube]
+        default: both
 
 concurrency:
   group: posting
@@ -36,11 +36,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Post (manual run)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Post (one platform)
+        if: github.event_name == 'workflow_dispatch' && inputs.platform != 'both'
         run: python -m pvi.factory post --platform ${{ inputs.platform }}
-      - name: Post (21:00 IST slot)
-        if: github.event_name == 'schedule'
+      - name: "Post to both (21:00 IST slot, started by Salesforce or the GitHub timer)"
+        if: github.event_name == 'schedule' || inputs.platform == 'both'
         run: |
           python -m pvi.factory post --platform Instagram
           python -m pvi.factory post --platform YouTube

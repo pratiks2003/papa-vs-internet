@@ -13,6 +13,10 @@ on:
         description: "Mark the episode as a test"
         type: boolean
         default: true
+      if_needed:
+        description: "Skip if today's episode already exists (Salesforce's 14:00 start uses this)"
+        type: boolean
+        default: false
 
 concurrency:
   group: factory
@@ -43,7 +47,7 @@ jobs:
           key: pvi-cache-${{ github.run_id }}
           restore-keys: pvi-cache-
       - name: Daily run
-        run: python -m pvi.factory daily ${{ (github.event_name == 'schedule' || inputs.test) && '--test' || '' }} ${{ github.event_name == 'schedule' && '--if-needed' || '' }}
+        run: python -m pvi.factory daily ${{ (github.event_name == 'schedule' || inputs.test) && '--test' || '' }} ${{ (github.event_name == 'schedule' || inputs.if_needed) && '--if-needed' || '' }}
       - name: Save cache
         if: always()
         run: mkdir -p work/cache && (find work/cache -type f -mtime +14 -delete 2>/dev/null || true)

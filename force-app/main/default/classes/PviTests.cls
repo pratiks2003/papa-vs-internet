@@ -296,6 +296,48 @@ private class PviTests {
         System.assertEquals(Datetime.newInstanceGmt(2026, 12, 15, 8, 10, 0), PviApi.nextGeminiReset(n));
     }
 
+    class GitHubMock implements HttpCalloutMock {
+        public List<String> bodies = new List<String>();
+        public HttpResponse respond(HttpRequest req) {
+            bodies.add(req.getEndpoint() + ' ' + req.getBody());
+            HttpResponse r = new HttpResponse();
+            r.setStatusCode(204);
+            return r;
+        }
+    }
+
+    @IsTest
+    static void salesforceStartsGitHub() {
+        Playbook__c pb = [SELECT Id FROM Playbook__c LIMIT 1];
+        pb.Posting_Enabled__c = true;
+        pb.Post_Times_IST__c = '21:00';
+        update pb;
+        PviGuard.reset();
+        insert new Episode__c(Name = 'final', Status__c = 'Ready', Final_Render__c = true, Owner_Approved__c = true,
+            Craft_Pass__c = true, Fact_OK__c = true, Voice_Fallback__c = false, Script_JSON__c = SCRIPT);
+        // 21:05 IST = 15:35 UTC: post slot
+        List<PviGitHub.Dispatch> at9 = PviGitHub.plan(Datetime.newInstanceGmt(2026, 12, 14, 15, 35, 0));
+        System.assertEquals('post.yml', at9[0].workflow);
+        System.assertEquals('both', at9[0].inputs.get('platform'));
+        // 14:10 IST = 08:40 UTC: daily reel
+        List<PviGitHub.Dispatch> at2 = PviGitHub.plan(Datetime.newInstanceGmt(2026, 12, 14, 8, 40, 0));
+        System.assertEquals('daily.yml', at2[at2.size() - 1].workflow);
+        // 11:00 IST, nothing approved: nothing to start
+        System.assertEquals(0, PviGitHub.plan(Datetime.newInstanceGmt(2026, 12, 14, 5, 30, 0)).size());
+        insert new Episode__c(Name = 'to render', Status__c = 'Approved', Script_JSON__c = SCRIPT);
+        System.assertEquals('pump.yml', PviGitHub.plan(Datetime.newInstanceGmt(2026, 12, 14, 5, 30, 0))[0].workflow);
+        // the job calls GitHub and logs the result
+        PviGitHub.setToken(' github_pat_test ');
+        System.assert(PviGitHub.hasToken());
+        GitHubMock m = new GitHubMock();
+        Test.setMock(HttpCalloutMock.class, m);
+        Test.startTest();
+        PviGitHub.start(at9);
+        Test.stopTest();
+        System.assert(m.bodies[0].contains('/actions/workflows/post.yml/dispatches'), m.bodies);
+        System.assertEquals(1, [SELECT COUNT() FROM Agent_Run__c WHERE Summary__c = 'GitHub post.yml started']);
+    }
+
     @IsTest
     static void loginTokensAndLockout() {
         PviAuth.setPassword('PVI ', 'secret-1');

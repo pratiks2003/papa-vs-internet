@@ -14,6 +14,7 @@ public with sharing class PviScheduler implements Schedulable {
     public void execute(SchedulableContext ctx) {
         if (mode == 'tick') {
             System.enqueueJob(new PviFlowJob(4));
+            PviGitHub.start(PviGitHub.plan(Datetime.now()));   // post slot, daily reel, renders: Salesforce starts GitHub
         } else if (mode == 'strategy') {
             System.enqueueJob(new PviStrategyJob());
         } else if (mode == 'cleanup') {
