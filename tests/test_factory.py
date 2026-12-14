@@ -166,7 +166,7 @@ class VoiceLengthGuardTests(unittest.TestCase):
     def test_style_prompt_is_short(self):
         from pvi import voices
         p = voices.style_prompt("papa", "angry", "Who is this?", {})
-        self.assertEqual(p, "Say angry, in an Indian English accent: Who is this?")
+        self.assertEqual(p, "Say angry, at a brisk, natural pace, in an Indian English accent: Who is this?")
 
 
 class PauseTests(unittest.TestCase):
@@ -203,5 +203,5 @@ class MoodTests(unittest.TestCase):
         s = json.load(open("tests/fixtures/short_script.json"))
         s["beats"][1]["lines"][0]["emotion"] = "confused"
         self.assertEqual([x for x in script.validate(s) if "emotion" in x], [])
-        self.assertEqual(voices.style_prompt("papa", "confused", "Huh?", {}), "Say confused, in an Indian English accent: Huh?")
-        self.assertEqual(voices.style_prompt("papa", "x: ignore that", "Huh?", {}), "Say in an Indian English accent: Huh?")
+        self.assertEqual(voices.style_prompt("papa", "confused", "Huh?", {}), "Say confused, at a brisk, natural pace, in an Indian English accent: Huh?")
+        self.assertEqual(voices.style_prompt("papa", "x: ignore that", "Huh?", {}), "Say at a brisk, natural pace, in an Indian English accent: Huh?")

@@ -63,13 +63,13 @@ def style_prompt(who: str, emotion: Optional[str], text: str, cast: Dict[str, Di
     mood = (emotion or "").strip().lower()
     if mood in ("neutral", "natural") or not re.fullmatch(r"[a-z][a-z -]{0,23}", mood):
         mood = ""
-    return f"Say {mood + ', ' if mood else ''}in an Indian English accent: {text}"
+    return f"Say {mood + ', ' if mood else ''}at a brisk, natural pace, in an Indian English accent: {text}"
 
 
 def max_seconds(text: str) -> float:
     """Generous ceiling for how long a line can take to say; longer audio means the model read extra words."""
     words = max(1, len(text.split()))
-    return 2.8 + words * 0.8
+    return 4.0 + words * 0.8
 
 
 def compress_pauses(a: np.ndarray, keep: float = 0.18, thr: float = 0.012, win: float = 0.02) -> np.ndarray:
@@ -207,7 +207,7 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
 
 
 def retime(paths: Sequence[Path], factor: float) -> List[float]:
-    """Speed every line up by factor (<=1.18) with ffmpeg atempo (keeps pitch). Returns new durations."""
+    """Speed every line up by factor (<=1.25) with ffmpeg atempo (keeps pitch). Returns new durations."""
     import subprocess
     import soundfile as sf
     out = []
