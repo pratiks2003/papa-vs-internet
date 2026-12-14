@@ -121,8 +121,7 @@ def validate(s: Dict[str, Any]) -> List[str]:
                 _err(e, f"beat {i} line {j}: unknown speaker {ln.get('who')!r}")
             if len(ln["text"]) > 160:
                 _err(e, f"beat {i} line {j}: line too long (max 160 chars)")
-            if ln.get("emotion") and ln["emotion"] not in EMOTIONS:
-                _err(e, f"beat {i} line {j}: unknown emotion {ln['emotion']!r}")
+            # any mood word is fine: TTS voices it, stickers fall back to the speaker's default face
         for f in b.get("fx") or []:
             m = FX_RE.match(str(f))
             if not m or m.group(1) not in FX:

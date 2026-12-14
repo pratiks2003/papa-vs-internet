@@ -195,3 +195,13 @@ class BackupRunTests(unittest.TestCase):
                 mock.patch.object(factory.news, "fetch") as fetch:
             factory.daily(sf, True, if_needed=True)
         fetch.assert_not_called()
+
+
+class MoodTests(unittest.TestCase):
+    def test_any_mood_word_is_valid_and_voiced(self):
+        from pvi import script, voices
+        s = json.load(open("tests/fixtures/short_script.json"))
+        s["beats"][1]["lines"][0]["emotion"] = "confused"
+        self.assertEqual([x for x in script.validate(s) if "emotion" in x], [])
+        self.assertEqual(voices.style_prompt("papa", "confused", "Huh?", {}), "Say confused, in an Indian English accent: Huh?")
+        self.assertEqual(voices.style_prompt("papa", "x: ignore that", "Huh?", {}), "Say in an Indian English accent: Huh?")

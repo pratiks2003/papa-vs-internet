@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import time
 import urllib.error
 import urllib.request
@@ -59,7 +60,9 @@ class GeminiQuota(RuntimeError):
 
 def style_prompt(who: str, emotion: Optional[str], text: str, cast: Dict[str, Dict[str, object]]) -> str:
     """Short 'Say ...: text' form (Google's documented TTS style). Long instructions get read aloud."""
-    mood = emotion if emotion and emotion not in ("neutral", "natural") else ""
+    mood = (emotion or "").strip().lower()
+    if mood in ("neutral", "natural") or not re.fullmatch(r"[a-z][a-z -]{0,23}", mood):
+        mood = ""
     return f"Say {mood + ', ' if mood else ''}in an Indian English accent: {text}"
 
 
