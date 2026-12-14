@@ -4,14 +4,8 @@ name: Pump agents
 # render it if Salesforce approved it.
 on:
   schedule:
-    - cron: "15 */2 * * *"
+    - cron: "*/15 * * * *"     # every 15 min: a final render starts soon after the owner taps Approve
   workflow_dispatch:
-    inputs:
-      voice:
-        description: "Voice engine: auto (Gemini, Kokoro fallback) or kokoro"
-        type: choice
-        options: [auto, kokoro]
-        default: auto
 
 concurrency:
   group: factory
@@ -32,7 +26,6 @@ jobs:
       GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
       GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      PVI_VOICE_ENGINE: ${{ inputs.voice || 'auto' }}
     steps:
       - uses: actions/checkout@v4
       - name: Anything to do?
@@ -47,15 +40,30 @@ jobs:
           if sec: body["client_secret"] = sec
           t = json.load(urllib.request.urlopen(urllib.request.Request(inst + "/services/oauth2/token", data=urllib.parse.urlencode(body).encode())))
           st = json.load(urllib.request.urlopen(urllib.request.Request(t["instance_url"] + "/services/apexrest/pvi/v1/status", headers={"Authorization": "Bearer " + t["access_token"]})))
-          busy = st.get("status") in ("Planned", "Writing", "In Review", "Approved", "Rendered")
+          busy = st.get("status") in ("Planned", "Writing", "In Review", "Approved", "Rendered") and not st.get("render_waiting")
           print("status:", st.get("status"), "-> work" if busy else "-> idle")
           open(os.environ["GITHUB_OUTPUT"], "a").write(f"busy={'true' if busy else 'false'}\n")
           PY
       - uses: ./.github/actions/setup
         if: steps.check.outputs.busy == 'true'
+      - name: Restore cache (scenes + Gemini lines already made)
+        if: steps.check.outputs.busy == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: work/cache
+          key: pvi-cache-${{ github.run_id }}
+          restore-keys: pvi-cache-
       - name: Pump
         if: steps.check.outputs.busy == 'true'
         run: python -m pvi.factory pump
+      - name: Save cache
+        if: always() && steps.check.outputs.busy == 'true'
+        run: mkdir -p work/cache && (find work/cache -type f -mtime +14 -delete 2>/dev/null || true)
+      - uses: actions/cache/save@v4
+        if: always() && steps.check.outputs.busy == 'true'
+        with:
+          path: work/cache
+          key: pvi-cache-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always() && steps.check.outputs.busy == 'true'
         with:

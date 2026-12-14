@@ -79,6 +79,9 @@ public without sharing class PviGuard {
         if (!e.Craft_Pass__c || !e.Fact_OK__c) {
             return new Verdict(false, 'QA or facts not passed');
         }
+        if (!e.Final_Render__c) {
+            return new Verdict(false, 'preview only: approve it to make the final voice');
+        }
         if (e.Voice_Fallback__c) {
             return new Verdict(false, 'fallback voice used');
         }

@@ -167,8 +167,9 @@ public with sharing class PviAgents {
     public static String renderReviewPrompt(Episode__c ep) {
         return 'You are the Showrunner of ' + SHOW + '\n\nThe Reel has been rendered. Decide: "ready" (show it to the owner / '
             + 'queue it), "rerender" (a one-off render problem worth one more try), "rewrite" (the script causes the problem, e.g. '
-            + 'too long), or "hold" (owner must look). Owner rules: if the fallback voice was used, hold it (never post a weak '
-            + 'voice). Render attempts so far: ' + ep.Render_Attempts__c + ' (more than 2 is wasteful).\n\nQA (measured): '
+            + 'too long), or "hold" (owner must look). This is a PREVIEW: it uses the free draft voice on '
+            + 'purpose (the Gemini voice is added only after approval), so judge story, timing and visuals, never the voice. Length is the story\'s choice (owner rule): never hold or '
+            + 'rewrite for length or wordiness while the reel is under 90 s. Render attempts so far: ' + ep.Render_Attempts__c + ' (more than 2 is wasteful).\n\nQA (measured): '
             + ep.QA_JSON__c + '\n\nAnswer with JSON only: {"decision": "ready" | "rerender" | "rewrite" | "hold", "reason": "<= 200 chars", '
             + '"notes_for_writer": "if rewrite"}';
     }

@@ -111,7 +111,17 @@ private class PviTests {
         update pb;
         PviGuard.reset();
         System.assertEquals(null, PviApi.postNext('Instagram').get('episode'));
+        // approving the preview starts the final (Gemini) render; a preview can never post
         PviAdminController.approve(tok(), id);
+        System.assertEquals('Approved', ep(id).Status__c);
+        System.assertEquals(null, PviApi.postNext('Instagram').get('episode'));
+        Map<String, Object> fin = PviApi.renderNext();
+        System.assertEquals(true, fin.get('final'));
+        PviApi.renderResult(new Map<String, Object>{ 'episode' => id, 'ok' => true, 'video_url' => 'https://x/final.mp4',
+            'cover_url' => 'https://x/c.jpg', 'duration' => 52.0, 'ig_caption' => 'cap',
+            'youtube' => new Map<String, Object>{ 'title' => 't', 'description' => 'd', 'tags' => new List<Object>{ 'a' } },
+            'qa' => new Map<String, Object>{ 'craft_pass' => true, 'primary_voice' => true, 'issues' => new List<Object>() } });
+        System.assertEquals('Ready', ep(id).Status__c, 'final render needs no second review');
         System.assertEquals(id, (Id) PviApi.postNext('Instagram').get('episode'));
         PviApi.postResult(new Map<String, Object>{ 'episode' => id, 'platform' => 'Instagram', 'ok' => true, 'external_id' => 'ig1' });
         System.assertEquals('Posted', ep(id).Status__c);
@@ -265,6 +275,23 @@ private class PviTests {
             PviAuth.setPassword('pvi', 'test-pass');
         }
         return (String) PviAuth.login('pvi', 'test-pass').get('token');
+    }
+
+    @IsTest
+    static void finalVoiceWaitsForQuotaReset() {
+        Episode__c e = new Episode__c(Name = 'x', Status__c = 'Approved', Final_Render__c = true, Is_Test__c = true,
+            Script_JSON__c = SCRIPT, Render_Attempts__c = 0);
+        insert e;
+        System.assertEquals(e.Id, (Id) PviApi.renderNext().get('episode'));
+        PviApi.renderResult(new Map<String, Object>{ 'episode' => e.Id, 'ok' => false, 'stage' => 'voice',
+            'issues' => new List<Object>{ 'Gemini quota: 6 of 12 lines voiced' } });
+        Episode__c after = [SELECT Status__c, Retry_After__c, Render_Attempts__c FROM Episode__c WHERE Id = :e.Id];
+        System.assertEquals('Approved', after.Status__c);
+        System.assert(after.Retry_After__c > Datetime.now());
+        System.assertEquals(0, after.Render_Attempts__c, 'a quota pause is not a failed render');
+        System.assertEquals(null, PviApi.renderNext().get('episode'), 'waits for the reset');
+        Datetime n = Datetime.newInstanceGmt(2026, 12, 14, 9, 0, 0);
+        System.assertEquals(Datetime.newInstanceGmt(2026, 12, 15, 8, 10, 0), PviApi.nextGeminiReset(n));
     }
 
     @IsTest

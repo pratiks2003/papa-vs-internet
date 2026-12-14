@@ -79,11 +79,11 @@ public without sharing class PviAdminController {
         Integer n = lim == null ? 30 : Math.min(lim, 100);
         if (testOnly == true) {
             return [SELECT Id, Name, Status__c, Kind__c, Hook__c, Score_Overall__c, Duration__c, Video_URL__c, Cover_URL__c,
-                        Craft_Pass__c, Voice_Fallback__c, Decision__c, Decision_Reason__c, Owner_Approved__c, CreatedDate
+                        Craft_Pass__c, Voice_Fallback__c, Decision__c, Decision_Reason__c, Owner_Approved__c, Final_Render__c, CreatedDate
                     FROM Episode__c WHERE Is_Test__c = true AND Video_URL__c != null ORDER BY CreatedDate DESC LIMIT :n];
         }
         return [SELECT Id, Name, Status__c, Kind__c, Hook__c, Score_Overall__c, Duration__c, Video_URL__c, Cover_URL__c,
-                    Craft_Pass__c, Voice_Fallback__c, Decision__c, Decision_Reason__c, Owner_Approved__c, CreatedDate
+                    Craft_Pass__c, Voice_Fallback__c, Decision__c, Decision_Reason__c, Owner_Approved__c, Final_Render__c, CreatedDate
                 FROM Episode__c ORDER BY CreatedDate DESC LIMIT :n];
     }
 
@@ -94,14 +94,21 @@ public without sharing class PviAdminController {
                     Score_Funny__c, Score_Clarity__c, Score_Hook__c, Score_Overall__c, Decision__c, Decision_Reason__c,
                     Rewrite_Count__c, Render_Attempts__c, Video_URL__c, Cover_URL__c, Run_URL__c, Duration__c, Craft_Pass__c,
                     QA_JSON__c, Voice_Fallback__c, IG_Caption__c, YT_Title__c, YT_Description__c, YT_Tags__c, Is_Test__c,
-                    Owner_Approved__c, Log__c, News_Date__c, News_Source__c, News_URL__c, Feedback__c, CreatedDate
+                    Owner_Approved__c, Final_Render__c, Retry_After__c, Log__c, News_Date__c, News_Source__c, News_URL__c, Feedback__c, CreatedDate
                 FROM Episode__c WHERE Id = :id];
     }
 
     @AuraEnabled
     public static void approve(String token, Id id) {
         PviAuth.require(token);
-        update new Episode__c(Id = id, Owner_Approved__c = true);
+        Episode__c e = [SELECT Id, Status__c, Final_Render__c FROM Episode__c WHERE Id = :id];
+        if (e.Final_Render__c) {
+            update new Episode__c(Id = id, Owner_Approved__c = true);
+        } else {
+            // approving a preview starts the final render with Gemini voices (the only Gemini use)
+            update new Episode__c(Id = id, Owner_Approved__c = true, Final_Render__c = true, Status__c = 'Approved',
+                Render_Attempts__c = 0, Retry_After__c = null);
+        }
     }
 
     @AuraEnabled
@@ -115,7 +122,7 @@ public without sharing class PviAdminController {
     @AuraEnabled
     public static void remake(String token, Id id, String notes) {
         PviAuth.require(token);
-        update new Episode__c(Id = id, Status__c = 'Writing', Owner_Approved__c = false, Rewrite_Count__c = 0,
+        update new Episode__c(Id = id, Status__c = 'Writing', Owner_Approved__c = false, Rewrite_Count__c = 0, Final_Render__c = false,
             Critic_JSON__c = null, Feedback__c = PviJson.cut('OWNER NOTES (top priority): ' + notes, 16000));
         PviApi.tick();
     }

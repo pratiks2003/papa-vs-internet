@@ -26,7 +26,7 @@ public without sharing class PviFlow {
 
     private static final String EP_FIELDS = 'Id, Name, Status__c, Kind__c, Topic__c, Tech__c, Hook__c, Script_JSON__c, Signal__c, '
         + 'Critic_JSON__c, Fact_OK__c, Fact_JSON__c, Rewrite_Count__c, Render_Attempts__c, QA_JSON__c, Feedback__c, '
-        + 'Scout_Attempts__c, Is_Test__c, Log__c, Explainer_Topic__c, Craft_Pass__c, Voice_Fallback__c, News_URL__c, News_Source__c, News_Date__c, Decision__c, Decision_Reason__c';
+        + 'Scout_Attempts__c, Is_Test__c, Log__c, Explainer_Topic__c, Craft_Pass__c, Voice_Fallback__c, News_URL__c, News_Source__c, News_Date__c, Decision__c, Decision_Reason__c, Final_Render__c';
 
     private static Episode__c nextWork() {
         List<String> order = new List<String>{ 'Rendered', 'In Review', 'Writing', 'Planned' };
@@ -292,7 +292,14 @@ public without sharing class PviFlow {
         ep.Decision_Reason__c = PviJson.cut(reason, 255);
         s.did = 'review:' + d;
         if (d == 'ready') {
-            ep.Status__c = 'Ready';
+            Playbook__c pb = PviGuard.playbook();
+            if (pb != null && pb.Auto_Approve__c) {
+                ep.Status__c = 'Approved';          // auto-approve: go straight to the final (Gemini) render
+                ep.Final_Render__c = true;
+                ep.Render_Attempts__c = 0;
+            } else {
+                ep.Status__c = 'Ready';             // preview ready: the owner's Approve triggers the final render
+            }
         } else if (d == 'rerender') {
             ep.Status__c = 'Approved';
         } else if (d == 'rewrite') {

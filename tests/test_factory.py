@@ -4,6 +4,7 @@ import json
 import os
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest import mock
 
 from pvi import news, sfapi, factory
@@ -205,3 +206,80 @@ class MoodTests(unittest.TestCase):
         self.assertEqual([x for x in script.validate(s) if "emotion" in x], [])
         self.assertEqual(voices.style_prompt("papa", "confused", "Huh?", {}), "Say confused, at a brisk, natural pace, in an Indian English accent: Huh?")
         self.assertEqual(voices.style_prompt("papa", "x: ignore that", "Huh?", {}), "Say at a brisk, natural pace, in an Indian English accent: Huh?")
+
+
+class GeminiOnlyForFinalTests(unittest.TestCase):
+    LINES = [{"who": "papa", "text": "Arre, what is this?"}, {"who": "chintu", "text": "Papa, never click that."}]
+
+    def fakes(self, fail_after=None):
+        import numpy as np
+        from pvi import voices
+        calls = []
+
+        class G:
+            def speak(self, prompt, voice):
+                calls.append(prompt)
+                if fail_after is not None and len(calls) > fail_after:
+                    raise voices.GeminiQuota("429 quota")
+                return np.full(voices.SR * 2, 0.3, dtype=np.float32)
+
+        class K:
+            def speak(self, text, voice, speed=1.0):
+                calls.append("KOKORO")
+                return np.full(voices.SR * 1, 0.3, dtype=np.float32)
+        return G(), K(), calls
+
+    def test_cached_lines_cost_no_gemini_call(self):
+        import tempfile
+        from pvi import voices
+        with tempfile.TemporaryDirectory() as d:
+            g, k, calls = self.fakes()
+            voices.synthesize(self.LINES, Path(d) / "a", engine="gemini", gemini=g, kokoro=k, cache_dir=Path(d) / "c")
+            self.assertEqual(len(calls), 2)
+            vr = voices.synthesize(self.LINES, Path(d) / "b", engine="gemini", gemini=g, kokoro=k, cache_dir=Path(d) / "c")
+            self.assertEqual(len(calls), 2, "second render reuses both lines")
+            self.assertEqual(vr.engines, ["gemini", "gemini"])
+
+    def test_final_never_uses_kokoro_and_keeps_what_it_bought(self):
+        import tempfile
+        from pvi import voices
+        with tempfile.TemporaryDirectory() as d:
+            g, k, calls = self.fakes(fail_after=1)
+            with self.assertRaises(voices.GeminiIncomplete) as cm:
+                voices.synthesize(self.LINES, Path(d) / "a", engine="gemini", gemini=g, kokoro=k, cache_dir=Path(d) / "c")
+            self.assertEqual((cm.exception.done, cm.exception.total), (1, 2))
+            self.assertNotIn("KOKORO", calls)
+            self.assertEqual(len(list((Path(d) / "c").glob("g_*.wav"))), 1, "the voiced line is cached for the retry")
+
+    def test_preview_uses_no_gemini(self):
+        import tempfile
+        from pvi import voices
+        with tempfile.TemporaryDirectory() as d:
+            g, k, calls = self.fakes()
+            vr = voices.synthesize(self.LINES, Path(d), engine="kokoro", gemini=g, kokoro=k)
+            self.assertEqual(calls, ["KOKORO", "KOKORO"])
+            self.assertEqual(vr.engines, ["kokoro", "kokoro"])
+
+    def test_preview_predicts_final_length_before_scenes(self):
+        import tempfile
+        from pvi import produce as P, voices
+        s = json.load(open("tests/fixtures/short_script.json"))
+        n = len(__import__("pvi.script", fromlist=["x"]).all_lines(s))
+        fake = voices.VoiceResult([Path("x")] * n, [6.0] * n, ["kokoro"] * n, [])
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(voices, "synthesize", return_value=fake), \
+                mock.patch.object(P, "draw_scenes") as draw:
+            r = P.produce(s, Path(d), P.Options(voice_engine="kokoro", draw_scenes=True), log=lambda m: None)
+        self.assertEqual(r["stage"], "fit")
+        self.assertIn("final voice would run", r["issues"][0])
+        draw.assert_not_called()
+
+    def test_final_out_of_quota_reports_voice_stage(self):
+        import tempfile
+        from pvi import produce as P, voices
+        s = json.load(open("tests/fixtures/short_script.json"))
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(voices, "synthesize", side_effect=voices.GeminiIncomplete(3, 10, "429")), \
+                mock.patch.object(P, "draw_scenes") as draw:
+            r = P.produce(s, Path(d), P.Options(final=True), log=lambda m: None)
+        self.assertEqual(r["stage"], "voice")
+        draw.assert_not_called()

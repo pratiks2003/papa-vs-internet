@@ -36,8 +36,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+      - name: Restore cache (scenes + Gemini lines already made)
+        uses: actions/cache/restore@v4
+        with:
+          path: work/cache
+          key: pvi-cache-${{ github.run_id }}
+          restore-keys: pvi-cache-
       - name: Daily run
         run: python -m pvi.factory daily ${{ (github.event_name == 'schedule' || inputs.test) && '--test' || '' }} ${{ github.event_name == 'schedule' && '--if-needed' || '' }}
+      - name: Save cache
+        if: always()
+        run: mkdir -p work/cache && (find work/cache -type f -mtime +14 -delete 2>/dev/null || true)
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: work/cache
+          key: pvi-cache-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

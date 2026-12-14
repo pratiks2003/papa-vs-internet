@@ -109,9 +109,9 @@
                     <video class="video" src={ep.Video_URL__c} poster={ep.Cover_URL__c} controls playsinline preload="metadata"></video>
                     <a class="link" href={ep.Video_URL__c} target="_blank">Open the video</a>
                 </template>
-                <template lwc:if={ep.approved}><div class="hl ok">You approved this reel.</div></template>
+                <template lwc:if={ep.stageNote}><div class={ep.stageCls}>{ep.stageNote}</div></template>
                 <div class="actions">
-                    <template lwc:if={ep.canApprove}><button class="btn primary" onclick={doApprove}>Approve</button></template>
+                    <template lwc:if={ep.canApprove}><button class="btn primary" onclick={doApprove}>{ep.approveLabel}</button></template>
                     <button class="btn" onclick={doHold}>Hold</button>
                     <button class="btn" onclick={doRemake}>Remake</button>
                 </div>

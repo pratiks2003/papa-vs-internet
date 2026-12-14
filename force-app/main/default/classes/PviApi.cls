@@ -132,8 +132,8 @@ global with sharing class PviApi {
 
     public static Map<String, Object> status(String id) {
         List<Episode__c> rows = String.isBlank(id)
-            ? [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c, CreatedDate FROM Episode__c ORDER BY CreatedDate DESC LIMIT 1]
-            : [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c, CreatedDate FROM Episode__c WHERE Id = :id];
+            ? [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c, CreatedDate, Retry_After__c FROM Episode__c ORDER BY CreatedDate DESC LIMIT 1]
+            : [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c, CreatedDate, Retry_After__c FROM Episode__c WHERE Id = :id];
         if (rows.isEmpty()) {
             return new Map<String, Object>{ 'error' => 'not found' };
         }
@@ -141,13 +141,15 @@ global with sharing class PviApi {
         Integer running = [SELECT COUNT() FROM AsyncApexJob WHERE ApexClass.Name = 'PviFlowJob' AND Status IN ('Queued', 'Preparing', 'Processing', 'Holding')];
         return new Map<String, Object>{ 'id' => e.Id, 'name' => e.Name, 'status' => e.Status__c, 'decision' => e.Decision__c,
             'reason' => e.Decision_Reason__c, 'kind' => e.Kind__c, 'flow_running' => running > 0,
-            'created_ist' => e.CreatedDate.format('yyyy-MM-dd', 'Asia/Kolkata') };
+            'created_ist' => e.CreatedDate.format('yyyy-MM-dd', 'Asia/Kolkata'),
+            'render_waiting' => e.Retry_After__c != null && e.Retry_After__c > Datetime.now() };
     }
 
     // ---------- render ----------
     public static Map<String, Object> renderNext() {
-        List<Episode__c> rows = [SELECT Id, Name, Script_JSON__c, Render_Attempts__c, Is_Test__c FROM Episode__c
-                                 WHERE Status__c = 'Approved' LIMIT 1 FOR UPDATE];
+        Datetime now = Datetime.now();
+        List<Episode__c> rows = [SELECT Id, Name, Script_JSON__c, Render_Attempts__c, Is_Test__c, Final_Render__c FROM Episode__c
+                                 WHERE Status__c = 'Approved' AND (Retry_After__c = null OR Retry_After__c <= :now) LIMIT 1 FOR UPDATE];
         if (rows.isEmpty()) {
             return new Map<String, Object>{ 'episode' => null };
         }
@@ -156,11 +158,18 @@ global with sharing class PviApi {
         e.Render_Attempts__c = (e.Render_Attempts__c == null ? 0 : e.Render_Attempts__c) + 1;
         update e;
         return new Map<String, Object>{ 'episode' => e.Id, 'name' => e.Name, 'attempt' => e.Render_Attempts__c,
-            'is_test' => e.Is_Test__c, 'script' => JSON.deserializeUntyped(e.Script_JSON__c), 'voices' => voices() };
+            'is_test' => e.Is_Test__c, 'final' => e.Final_Render__c, 'script' => JSON.deserializeUntyped(e.Script_JSON__c), 'voices' => voices() };
+    }
+
+    /** Gemini free quota resets at midnight Pacific (08:00 UTC in winter, 07:00 in summer): use 08:10 UTC. */
+    public static Datetime nextGeminiReset(Datetime now) {
+        Datetime t = Datetime.newInstanceGmt(now.dateGmt(), Time.newInstance(8, 10, 0, 0));
+        return t > now ? t : t.addDays(1);
     }
 
     public static Map<String, Object> renderResult(Map<String, Object> b) {
-        Episode__c e = [SELECT Id, Log__c, Rewrite_Count__c, Status__c FROM Episode__c WHERE Id = :PviJson.str(b, 'episode', null)];
+        Episode__c e = [SELECT Id, Log__c, Rewrite_Count__c, Status__c, Final_Render__c, Render_Attempts__c FROM Episode__c
+                        WHERE Id = :PviJson.str(b, 'episode', null)];
         Boolean ok = PviJson.bool(b, 'ok');
         String stage = PviJson.str(b, 'stage', '');
         Map<String, Object> qa = PviJson.obj(b, 'qa');
@@ -177,9 +186,27 @@ global with sharing class PviApi {
             e.YT_Title__c = PviJson.cut(PviJson.str(yt, 'title', null), 255);
             e.YT_Description__c = PviJson.cut(PviJson.str(yt, 'description', null), 6000);
             e.YT_Tags__c = PviJson.cut(JSON.serialize(PviJson.arr(yt, 'tags')), 2000);
-            e.Status__c = 'Rendered';
-            PviFlow.appendLog(e, 'Rendered: ' + e.Duration__c + 's, craft_pass=' + e.Craft_Pass__c + ', issues=' + JSON.serialize(PviJson.arr(qa, 'issues')));
+            e.Retry_After__c = null;
+            if (e.Final_Render__c) {
+                // final render: same approved script, now with Gemini voices. No second review needed: QA decides.
+                Boolean good = e.Craft_Pass__c && !e.Voice_Fallback__c;
+                e.Status__c = good ? 'Ready' : 'Held';
+                e.Decision__c = good ? 'ready' : 'hold';
+                e.Decision_Reason__c = good ? 'Final voice done: posts at the next slot' : 'Final render failed QA: owner must look';
+            } else {
+                e.Status__c = 'Rendered';
+            }
+            PviFlow.appendLog(e, (e.Final_Render__c ? 'Final render' : 'Preview render') + ': ' + e.Duration__c + 's, craft_pass=' + e.Craft_Pass__c + ', issues=' + JSON.serialize(PviJson.arr(qa, 'issues')));
+        } else if (stage == 'voice') {
+            // final voice ran out of Gemini quota: wait for the reset (lines already made are cached, not re-bought)
+            e.Status__c = 'Approved';
+            e.Render_Attempts__c = Math.max(0, (e.Render_Attempts__c == null ? 1 : e.Render_Attempts__c) - 1);
+            e.Retry_After__c = nextGeminiReset(Datetime.now());
+            e.Decision_Reason__c = 'Gemini voice quota used up: final voice resumes after the daily reset';
+            PviFlow.appendLog(e, 'Final voice paused until ' + e.Retry_After__c.formatGmt('yyyy-MM-dd HH:mm') + ' UTC: '
+                + JSON.serialize(PviJson.arr(b, 'issues')));
         } else if (stage == 'validate' || stage == 'fit') {
+            e.Final_Render__c = false;
             // script problem found by the factory: back to the writer (counts as a rewrite)
             Integer used = e.Rewrite_Count__c == null ? 0 : Integer.valueOf(e.Rewrite_Count__c);
             String issues = JSON.serialize(PviJson.arr(b, 'issues'));
@@ -215,7 +242,7 @@ global with sharing class PviApi {
         for (Social_Post__c sp : [SELECT Episode__c FROM Social_Post__c WHERE Platform__c = :p AND Status__c IN ('Posted', 'Queued')]) {
             done.add(sp.Episode__c);
         }
-        for (Episode__c e : [SELECT Id, Name, Status__c, Owner_Approved__c, Craft_Pass__c, Fact_OK__c, Voice_Fallback__c,
+        for (Episode__c e : [SELECT Id, Name, Status__c, Owner_Approved__c, Craft_Pass__c, Fact_OK__c, Voice_Fallback__c, Final_Render__c,
                                  Scheduled_For__c, Video_URL__c, Cover_URL__c, IG_Caption__c, YT_Title__c, YT_Description__c, YT_Tags__c
                              FROM Episode__c WHERE Status__c = 'Ready' ORDER BY Scheduled_For__c NULLS LAST, CreatedDate LIMIT 20]) {
             if (done.contains(e.Id)) {

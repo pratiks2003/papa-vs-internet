@@ -23,6 +23,7 @@ from .sfapi import Salesforce
 
 REPO = "pratiks2003/papa-vs-internet"
 PAGES = "https://pratiks2003.github.io/papa-vs-internet"
+CACHE = WORK / "cache"
 WAITING = {"Approved", "Rendering", "Ready", "Held", "Rejected", "Posted", "Failed"}
 
 
@@ -100,7 +101,9 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
     if not ep:
         log("nothing approved to render")
         return {"rendered": False}
-    log(f"rendering {job.get('name')} (attempt {job.get('attempt')})")
+    final = bool(job.get("final"))
+    log(f"rendering {job.get('name')} ({'FINAL with Gemini voices' if final else 'preview with the free voice'}, "
+        f"attempt {job.get('attempt')})")
     out = WORK / "episodes" / ep
     if out.exists():
         shutil.rmtree(out)
@@ -114,10 +117,11 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
     run_url = None
     if os.environ.get("GITHUB_RUN_ID"):
         run_url = f"https://github.com/{REPO}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    engine = env.get("PVI_VOICE_ENGINE") or "auto"
+    # Gemini is used only for the final render; previews use the free voice. Scenes and Gemini lines are cached
+    # (actions/cache keeps work/cache between runs) so the final reuses the preview's pictures and retries are free.
+    opts = Options(voice_engine="kokoro", final=final, scenes_dir=CACHE / "scenes" / ep, voice_cache=CACHE / "voices")
     try:
-        res = produce(job["script"], out, Options(voice_engine=engine), cast_voices=voices,
-                      image_client=ImageClient(led), log=log)
+        res = produce(job["script"], out, opts, cast_voices=voices, image_client=ImageClient(led), log=log)
     except Exception as e:  # noqa: BLE001 - infrastructure error: report, Salesforce decides
         sf.post("render/result", {"episode": ep, "ok": False, "stage": "render", "error": str(e)[:900], "run_url": run_url})
         raise
@@ -138,7 +142,7 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
     sc = job["script"]
     body = {"episode": ep, "ok": True, "video_url": urls["reel.mp4"], "cover_url": urls["cover.jpg"],
             "duration": res["duration"], "qa": res["qa"], "run_url": run_url,
-            "ig_caption": seo.instagram(sc), "youtube": seo.youtube(sc)}
+            "ig_caption": seo.instagram(sc), "youtube": seo.youtube(sc), "final": final}
     body["qa"]["voice_notes"] = res.get("voice_notes")
     body["qa"]["scene_status"] = res.get("scene_status")
     body["qa"]["scene_substitutions"] = res.get("scene_substitutions")

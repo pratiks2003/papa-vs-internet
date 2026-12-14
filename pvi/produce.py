@@ -23,6 +23,13 @@ class Options:
     draw_scenes: bool = True           # False: use placeholders (offline tests)
     scenes_dir: Optional[Path] = None  # reuse already drawn scenes
     max_speedup: float = 1.25
+    final: bool = False                # True: Gemini voices only (after approval). False: preview with the free voice
+    voice_cache: Optional[Path] = None # Gemini lines already bought are reused
+
+
+# Gemini reads slower than Kokoro: measured 1.58x on Episode 1 (before the brisk-pace prompt). Used to predict the
+# final length from a free preview, so a too-long story goes back to the writer before any Gemini call.
+GEMINI_PACE = 1.5
 
 
 def seed_of(s: Dict[str, Any]) -> int:
@@ -86,21 +93,26 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
     if errs:
         return {"ok": False, "stage": "validate", "issues": errs}
     s = json.loads(json.dumps(s))
-    scenes = Path(opts.scenes_dir) if opts.scenes_dir else out / "scenes"
-    scenes.mkdir(parents=True, exist_ok=True)
-    status: Dict[str, str] = {}
-    sub_notes: List[str] = []
-    if opts.draw_scenes:
-        status = draw_scenes(s, scenes, image_client or ImageClient(), log)
-        sub_notes = substitute_missing(s, status)
-    # voices
+    # voices first: they are free in previews, and nothing else is spent if the story doesn't fit
     lines = scriptmod.all_lines(s)
-    vr = voices.synthesize(lines, out / "voice", cast=cast_voices, engine=opts.voice_engine)
+    engine = "gemini" if opts.final else opts.voice_engine
+    try:
+        vr = voices.synthesize(lines, out / "voice", cast=cast_voices, engine=engine, cache_dir=opts.voice_cache)
+    except voices.GeminiIncomplete as e:
+        log(f"final voice incomplete: {e}")
+        return {"ok": False, "stage": "voice", "issues": [str(e)]}
     durs = vr.durations
     for n in vr.notes:
         log(n)
     log("voices: " + ", ".join(f"{w.get('who')}:{e}:{d:.1f}s" for w, e, d in zip(lines, vr.engines, durs))
         + f" (total {sum(durs):.1f}s)")
+    if not opts.final and vr.engines and all(e == "kokoro" for e in vr.engines):
+        pred = director.fit_report(director.build(s, [d * GEMINI_PACE for d in durs]))
+        log(f"predicted final length with Gemini voices: {pred['duration']:.0f}s")
+        if pred["speed_needed"] + 0.01 > opts.max_speedup:
+            return {"ok": False, "stage": "fit", "issues": [
+                f"the final voice would run about {pred['duration']:.0f}s, over the 90 s limit: tighten the story"],
+                "fit": pred, "voice_engines": vr.engines, "voice_durations": durs}
     tl = director.build(s, durs)
     fit = director.fit_report(tl)
     if fit["speed_needed"] > 1.0:
@@ -114,6 +126,17 @@ def produce(s: Dict[str, Any], out_dir: Path, opts: Options = Options(), cast_vo
             return {"ok": False, "stage": "fit", "issues": [f"script too long: {fit['duration']:.1f}s needs x{factor:.2f}"
                                                            " speed-up; shorten it"], "fit": fit,
                     "voice_engines": vr.engines, "voice_durations": durs, "voice_notes": vr.notes}
+    # scenes (reused from the preview when the factory passes the same scenes_dir)
+    scenes = Path(opts.scenes_dir) if opts.scenes_dir else out / "scenes"
+    scenes.mkdir(parents=True, exist_ok=True)
+    status: Dict[str, str] = {}
+    sub_notes: List[str] = []
+    if opts.draw_scenes:
+        status = draw_scenes(s, scenes, image_client or ImageClient(), log)
+        sub_notes = substitute_missing(s, status)
+        if sub_notes:
+            tl = director.build(s, durs)      # same voice timing, swapped scene pictures
+            fit = director.fit_report(tl)
     page = render.prepare(tl, out / "page", scenes_dir=scenes)
     silent = out / "silent.mp4"
     cover = out / "cover.jpg"

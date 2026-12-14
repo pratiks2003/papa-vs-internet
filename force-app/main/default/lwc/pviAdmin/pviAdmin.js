@@ -180,7 +180,9 @@ export default class PviAdmin extends LightningElement {
         this.list = rows.map((r) => ({
             ...r, when: fmt(r.CreatedDate), score: r.Score_Overall__c != null ? r.Score_Overall__c : '–',
             dur: r.Duration__c ? Math.round(r.Duration__c) + 's' : '', badge: 'badge ' + (r.Status__c || '').replace(' ', ''),
-            hasCover: !!r.Cover_URL__c, flag: r.Voice_Fallback__c ? 'fallback voice' : (r.Craft_Pass__c ? '' : (r.Video_URL__c ? 'QA issues' : ''))
+            hasCover: !!r.Cover_URL__c,
+            flag: !r.Video_URL__c ? '' : (r.Final_Render__c ? (r.Voice_Fallback__c ? 'final voice failed' : '🎙 final voice')
+                : '👀 preview (draft voice)') + (r.Craft_Pass__c ? '' : ' · QA issues')
         }));
     }
 
@@ -210,11 +212,19 @@ export default class PviAdmin extends LightningElement {
                 tags: parse(r.YT_Tags__c) || [],
                 tagText: (parse(r.YT_Tags__c) || []).join(', '),
                 logLines: (r.Log__c || '').split('\n').reverse().map((t, i) => ({ key: 'g' + i, t })),
-                canApprove: r.Status__c === 'Ready' && !r.Owner_Approved__c,
+                canApprove: r.Status__c === 'Ready' && (!r.Final_Render__c || !r.Owner_Approved__c),
+                approveLabel: r.Final_Render__c ? 'Approve for posting' : 'Approve → add the final voice',
                 approved: r.Owner_Approved__c,
+                stageNote: r.Final_Render__c
+                    ? (r.Status__c === 'Approved' || r.Status__c === 'Rendering'
+                        ? (r.Retry_After__c ? 'Final voice paused: Gemini quota used up. It resumes by itself after ' + fmt(r.Retry_After__c) + '.'
+                            : 'Making the final voice now (about 5–15 min).')
+                        : (r.Status__c === 'Ready' && r.Owner_Approved__c ? 'Final reel approved: it posts at the next slot when Posting is on.' : ''))
+                    : (r.Video_URL__c ? 'Preview with the free draft voice. Approve it to make the final reel with Gemini voices.' : ''),
+                stageCls: 'hl ' + (r.Final_Render__c && r.Status__c === 'Ready' ? 'ok' : 'info'),
                 hasVideo: !!r.Video_URL__c,
                 qaPass: qa.craft_pass ? 'yes' : 'no',
-                voice: qa.primary_voice ? 'Gemini (primary)' : (r.Video_URL__c ? 'Kokoro (fallback: will be held)' : '')
+                voice: !r.Video_URL__c ? '' : (r.Final_Render__c ? (qa.primary_voice ? 'Gemini (final)' : 'final voice failed') : 'free draft voice (preview)')
             };
         } catch (err) {
             this.fail(err);
@@ -232,7 +242,10 @@ export default class PviAdmin extends LightningElement {
     }
 
     async doApprove() {
-        await this.act(() => approve({ token: this.token, id: this.ep.Id }), 'Approved. It can be posted when posting is ON.');
+        const fin = this.ep.Final_Render__c;
+        await this.act(() => approve({ token: this.token, id: this.ep.Id }), fin
+            ? 'Approved. It posts at the next slot when Posting is on.'
+            : 'Approved. The final voice is being made now (about 5–15 min); then it can post.');
     }
     async doHold() {
         await this.act(() => hold({ token: this.token, id: this.ep.Id, reason: this.notes || 'held by owner' }), 'Held.');

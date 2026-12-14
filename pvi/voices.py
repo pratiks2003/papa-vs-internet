@@ -8,6 +8,7 @@ Tests and samples never call Gemini (owner rule): pass engine="kokoro" or a fake
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import time
@@ -162,38 +163,69 @@ def trim(a: np.ndarray, thr: float = 0.01) -> np.ndarray:
     return a[s:e]
 
 
+class GeminiIncomplete(RuntimeError):
+    """Final render: Gemini could not voice every line (quota). Lines already voiced stay in the cache."""
+    def __init__(self, done: int, total: int, why: str):
+        super().__init__(f"Gemini voiced {done} of {total} lines; {why}")
+        self.done, self.total = done, total
+
+
+def cache_key(voice: str, text: str, emotion: Optional[str]) -> str:
+    return hashlib.sha1(f"{voice}|{(emotion or '').strip().lower()}|{text}".encode()).hexdigest()[:20]
+
+
 def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Dict[str, object]]] = None,
-               engine: str = "auto", gemini: Optional[GeminiTTS] = None, kokoro: Optional[KokoroTTS] = None
-               ) -> VoiceResult:
-    """lines: [{"who","text","emotion"}]. engine: auto (Gemini then Kokoro) | kokoro."""
+               engine: str = "auto", gemini: Optional[GeminiTTS] = None, kokoro: Optional[KokoroTTS] = None,
+               cache_dir: Optional[Path] = None) -> VoiceResult:
+    """lines: [{"who","text","emotion"}].
+    engine: kokoro (free draft voice, previews) | gemini (final: Gemini only, never Kokoro; raises GeminiIncomplete)
+            | auto (Gemini, Kokoro fallback).
+    cache_dir: Gemini lines already bought are reused, so a retry only pays for the missing lines."""
     import soundfile as sf
     cast = {**DEFAULTS, **(cast or {})}
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    if engine == "auto" and gemini is None:
+    if cache_dir:
+        Path(cache_dir).mkdir(parents=True, exist_ok=True)
+    if engine in ("auto", "gemini") and gemini is None:
         keys = env.gemini_keys()
         gemini = GeminiTTS(keys) if keys else None
+    strict = engine == "gemini"
     kokoro = kokoro or KokoroTTS()
     paths, durs, engines, notes = [], [], [], []
-    gem_broken = False
+    gem_broken, failed, why = gemini is None, 0, "no Gemini keys" if gemini is None else ""
     for i, ln in enumerate(lines):
         who = ln.get("who", "narrator")
         v = cast.get(who, DEFAULTS["narrator"])
         text = str(ln["text"]).replace("*", "")
         audio, used = None, None
-        if engine == "auto" and gemini and not gem_broken:
+        cached = Path(cache_dir) / f"g_{cache_key(str(v['gemini']), text, ln.get('emotion'))}.wav" if cache_dir else None
+        if engine in ("auto", "gemini") and cached is not None and cached.exists():
+            audio, _ = sf.read(str(cached), dtype="float32")
+            used = "gemini"
+        elif engine in ("auto", "gemini") and not gem_broken:
             try:
+                last = None
                 for attempt, prompt in enumerate((style_prompt(who, ln.get("emotion"), text, cast), text)):
                     cand = compress_pauses(trim(gemini.speak(prompt, str(v["gemini"]))))
+                    last = cand
                     secs = len(cand) / SR
                     if secs <= max_seconds(text):
                         audio, used = cand, "gemini"
                         break
                     notes.append(f"line {i}: Gemini audio {secs:.1f}s too long for {len(text.split())} words"
-                                 f"{'; retrying plain' if attempt == 0 else '; using Kokoro'}")
+                                 f"{'; retrying plain' if attempt == 0 else ''}")
+                if audio is None and strict and last is not None:
+                    audio, used = last, "gemini"      # final render: a slightly long Gemini line beats the draft voice
+                if audio is not None and cached is not None:
+                    sf.write(str(cached), audio, SR)
             except GeminiQuota as e:
-                notes.append(f"line {i}: Gemini failed ({str(e)[:160]}); using Kokoro")
+                why = str(e)[:160]
+                notes.append(f"line {i}: Gemini failed ({why})" + ("" if strict else "; using Kokoro"))
                 gem_broken = True       # circuit breaker: don't retry Gemini for the rest of this episode
+        if audio is None and strict:
+            failed += 1
+            continue
         if audio is None:
             audio = kokoro.speak(text, str(v["kokoro"]), float(v.get("speed", 1.0)))
             used = "kokoro"
@@ -203,6 +235,8 @@ def synthesize(lines: Sequence[Dict], out_dir: Path, cast: Optional[Dict[str, Di
         paths.append(p)
         durs.append(round(len(audio) / SR, 3))
         engines.append(used)
+    if strict and failed:
+        raise GeminiIncomplete(len(lines) - failed, len(lines), why or "Gemini failed")
     return VoiceResult(paths, durs, engines, notes)
 
 
