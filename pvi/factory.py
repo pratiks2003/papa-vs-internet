@@ -147,7 +147,21 @@ def render_next(sf: Salesforce) -> Dict[str, Any]:
     return {"rendered": True, "episode": ep, "urls": urls}
 
 
-def daily(sf: Salesforce, test: bool) -> None:
+def made_today(st: Dict[str, Any], today_ist: str) -> bool:
+    """True if today's episode already exists and isn't dead (so a backup run should not make another)."""
+    return st.get("created_ist") == today_ist and st.get("status") not in ("Failed", "Rejected", None)
+
+
+def daily(sf: Salesforce, test: bool, if_needed: bool = False) -> None:
+    if if_needed:
+        today = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 5.5 * 3600))
+        st = sf.get("status")
+        if made_today(st, today):
+            log(f"today's episode already exists ({st.get('name')}: {st.get('status')}); continuing it instead")
+            st = pump(sf)
+            if st.get("status") == "Approved" and render_next(sf).get("rendered"):
+                pump(sf, timeout_s=600)
+            return
     sigs = news.fetch()
     log(f"news: {len(sigs)} signals")
     if sigs:
@@ -189,11 +203,12 @@ def main(argv: List[str] = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["daily", "pump", "render", "post"])
     ap.add_argument("--test", action="store_true")
+    ap.add_argument("--if-needed", action="store_true", help="scheduled runs: skip if today's episode exists")
     ap.add_argument("--platform", default="Instagram")
     a = ap.parse_args(argv)
     sf = Salesforce()
     if a.cmd == "daily":
-        daily(sf, a.test)
+        daily(sf, a.test, a.if_needed)
     elif a.cmd == "pump":
         st = pump(sf)
         if st.get("status") == "Approved":

@@ -179,3 +179,19 @@ class PauseTests(unittest.TestCase):
         a = np.concatenate([tone(0.5), quiet(1.2), tone(0.5), quiet(0.1), tone(0.5)])
         b = voices.compress_pauses(a)
         self.assertAlmostEqual(len(b) / sr, 1.5 + 0.18 + 0.1, delta=0.06)
+
+
+class BackupRunTests(unittest.TestCase):
+    def test_made_today(self):
+        self.assertTrue(factory.made_today({"created_ist": "2026-12-14", "status": "Ready"}, "2026-12-14"))
+        self.assertFalse(factory.made_today({"created_ist": "2026-12-13", "status": "Ready"}, "2026-12-14"))
+        self.assertFalse(factory.made_today({"created_ist": "2026-12-14", "status": "Failed"}, "2026-12-14"))
+
+    def test_backup_run_skips_news_when_done(self):
+        sf = mock.Mock()
+        sf.get.return_value = {"created_ist": "2099-01-01", "status": "Ready", "name": "x"}
+        with mock.patch.object(factory, "made_today", return_value=True), \
+                mock.patch.object(factory, "pump", return_value={"status": "Ready"}), \
+                mock.patch.object(factory.news, "fetch") as fetch:
+            factory.daily(sf, True, if_needed=True)
+        fetch.assert_not_called()

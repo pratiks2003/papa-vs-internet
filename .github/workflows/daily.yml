@@ -5,6 +5,8 @@ name: Daily episode
 on:
   schedule:
     - cron: "30 8 * * *"     # 14:00 IST: after the Gemini free quota resets (midnight Pacific = 08:00 UTC)
+    - cron: "40 10 * * *"    # 16:10 IST backup (GitHub sometimes skips a scheduled run); skips if today's reel exists
+    - cron: "40 12 * * *"    # 18:10 IST second backup
   workflow_dispatch:
     inputs:
       test:
@@ -35,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       - name: Daily run
-        run: python -m pvi.factory daily ${{ (github.event_name == 'schedule' || inputs.test) && '--test' || '' }}
+        run: python -m pvi.factory daily ${{ (github.event_name == 'schedule' || inputs.test) && '--test' || '' }} ${{ github.event_name == 'schedule' && '--if-needed' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

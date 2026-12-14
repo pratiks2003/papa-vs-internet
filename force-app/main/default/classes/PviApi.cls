@@ -132,15 +132,16 @@ global with sharing class PviApi {
 
     public static Map<String, Object> status(String id) {
         List<Episode__c> rows = String.isBlank(id)
-            ? [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c FROM Episode__c ORDER BY CreatedDate DESC LIMIT 1]
-            : [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c FROM Episode__c WHERE Id = :id];
+            ? [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c, CreatedDate FROM Episode__c ORDER BY CreatedDate DESC LIMIT 1]
+            : [SELECT Id, Name, Status__c, Decision__c, Decision_Reason__c, Kind__c, CreatedDate FROM Episode__c WHERE Id = :id];
         if (rows.isEmpty()) {
             return new Map<String, Object>{ 'error' => 'not found' };
         }
         Episode__c e = rows[0];
         Integer running = [SELECT COUNT() FROM AsyncApexJob WHERE ApexClass.Name = 'PviFlowJob' AND Status IN ('Queued', 'Preparing', 'Processing', 'Holding')];
         return new Map<String, Object>{ 'id' => e.Id, 'name' => e.Name, 'status' => e.Status__c, 'decision' => e.Decision__c,
-            'reason' => e.Decision_Reason__c, 'kind' => e.Kind__c, 'flow_running' => running > 0 };
+            'reason' => e.Decision_Reason__c, 'kind' => e.Kind__c, 'flow_running' => running > 0,
+            'created_ist' => e.CreatedDate.format('yyyy-MM-dd', 'Asia/Kolkata') };
     }
 
     // ---------- render ----------

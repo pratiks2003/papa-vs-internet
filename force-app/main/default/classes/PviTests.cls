@@ -237,6 +237,9 @@ private class PviTests {
         String all = String.join(PviValidator.validate((Map<String, Object>) JSON.deserializeUntyped(bad)), ' ');
         System.assert(all.contains('bua speaks but is not drawn in scene s2'), all);
         System.assert(all.contains('scene s9 is never used'), all);
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(bad);
+        PviValidator.dropUnusedScenes(m);
+        System.assertEquals(2, PviJson.arr(m, 'scenes').size(), 'unused s9 dropped, s1 and s2 kept');
     }
 
     @IsTest

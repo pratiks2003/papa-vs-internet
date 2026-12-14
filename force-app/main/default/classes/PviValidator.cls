@@ -11,7 +11,8 @@ public with sharing class PviValidator {
         'papa', 'mummy', 'chintu', 'bua', 'narrator', 'scammer', 'scammer_f'
     };
     public static final Integer MAX_WORDS = 90;
-    public static final Integer MAX_LINES = 10;
+    public static final Integer MAX_LINES = 9;
+    public static final Integer MAX_LINE_WORDS = 12;
     static final Set<String> CAST_KEYS = new Set<String>{ 'papa', 'mummy', 'chintu', 'bua' };
 
     public static List<String> validate(Map<String, Object> s) {
@@ -106,6 +107,10 @@ public with sharing class PviValidator {
                 if (!SPEAKERS.contains(PviJson.str(ln, 'who', ''))) {
                     e.add('beat ' + i + ': unknown speaker ' + PviJson.str(ln, 'who', ''));
                 }
+                Integer lw = text.normalizeSpace().split(' ').size();
+                if (lw > MAX_LINE_WORDS) {
+                    e.add('beat ' + i + ': a ' + PviJson.str(ln, 'who', '') + ' line has ' + lw + ' words (max ' + MAX_LINE_WORDS + '): split the idea or cut words');
+                }
                 if (text.length() > 160) {
                     e.add('beat ' + i + ': line longer than 160 chars');
                 }
@@ -153,6 +158,26 @@ public with sharing class PviValidator {
             e.add('seo needs title and caption');
         }
         return e;
+    }
+
+    /** Mechanical fix, no LLM needed: drop scenes no beat uses (they would only cost image budget). */
+    public static void dropUnusedScenes(Map<String, Object> s) {
+        if (s == null) {
+            return;
+        }
+        Set<String> used = new Set<String>();
+        for (Object o : PviJson.arr(s, 'beats')) {
+            if (o instanceof Map<String, Object>) {
+                used.add(PviJson.str((Map<String, Object>) o, 'scene', ''));
+            }
+        }
+        List<Object> keep = new List<Object>();
+        for (Object o : PviJson.arr(s, 'scenes')) {
+            if (o instanceof Map<String, Object> && used.contains(PviJson.str((Map<String, Object>) o, 'id', ''))) {
+                keep.add(o);
+            }
+        }
+        s.put('scenes', keep);
     }
 
     public static Integer wordCount(Map<String, Object> s) {

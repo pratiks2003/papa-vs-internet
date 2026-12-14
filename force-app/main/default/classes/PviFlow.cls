@@ -191,6 +191,7 @@ public without sharing class PviFlow {
             news.put('date', String.valueOf(ep.News_Date__c));
             sc.put('news', news);
         }
+        PviValidator.dropUnusedScenes(sc);
         List<String> problems = PviValidator.validate(sc);
         ep.Script_JSON__c = JSON.serialize(sc);
         ep.Hook__c = PviJson.cut(PviJson.str(sc, 'hook', ''), 255);
