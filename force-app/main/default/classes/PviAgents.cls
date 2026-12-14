@@ -114,7 +114,7 @@ public with sharing class PviAgents {
                 + 'beats needed, but a tip beat with one useful rule is welcome.';
         return 'You are the head writer of ' + SHOW + '\n\nGOALS: a stranger scrolling stops in the first second; they laugh at '
             + 'least twice; they understand the technology like Papa finally does; they remember ONE rule; they want to send it '
-            + 'to their parents. It must feel like TODAY (real dated case). Indian English with light, natural Hinglish.\n\n'
+            + 'to their parents. It must feel like TODAY (real dated case). Natural, everyday English, the way a real modern family talks: no stereotyped accents, phrases or caricature (at most an occasional Hindi word where a real family would use one).\n\n'
             + 'CAST\n' + cast() + '\n\nHARD RULES\n- LENGTH: whatever makes the story great (usually 30-75 s, never over 90 s). Every line must earn its place: a sharp joke or a clear lesson beats filler.\n'
             + '- In a scene beat, every family member who speaks must be in that scene\'s characters. Use every scene you define.\n'
             + '- Order: hook -> the scam on a phone screen (chat/sms/call/upi/website/email/notifications/split) -> the freeze '

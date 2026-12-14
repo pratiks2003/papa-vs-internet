@@ -1,4 +1,4 @@
-"""Voices: Gemini TTS (Indian English / Hinglish, fixed voice per character) -> Kokoro (local) as last resort.
+"""Voices: Gemini TTS (natural voice per character, no accent instructions) for final renders; Kokoro (local, free) for previews.
 
 Voice choices are master data in Salesforce (Character__c.Gemini_Voice__c / Kokoro_Voice__c); DEFAULTS below are
 used only if Salesforce has none. If any line falls back to Kokoro, the result says so and the episode is held
@@ -26,13 +26,13 @@ SR = 24000
 GEMINI_MODELS = ("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts")
 
 DEFAULTS: Dict[str, Dict[str, object]] = {
-    "papa":     {"gemini": "Algenib", "kokoro": "hm_omega", "speed": 1.0,
+    "papa":     {"gemini": "Algenib", "kokoro": "am_michael", "speed": 1.0,
                  "persona": "a jolly, gullible 55-year-old Indian dad who trusts everyone"},
-    "mummy":    {"gemini": "Gacrux", "kokoro": "hf_alpha", "speed": 1.0,
+    "mummy":    {"gemini": "Gacrux", "kokoro": "af_sarah", "speed": 1.0,
                  "persona": "a calm, dry, savage 48-year-old Indian mom"},
-    "chintu":   {"gemini": "Puck", "kokoro": "hm_psi", "speed": 1.08,
+    "chintu":   {"gemini": "Puck", "kokoro": "am_puck", "speed": 1.08,
                  "persona": "a quick, friendly 20-year-old Indian college student explaining tech simply"},
-    "bua":      {"gemini": "Autonoe", "kokoro": "hf_beta", "speed": 1.05,
+    "bua":      {"gemini": "Autonoe", "kokoro": "af_bella", "speed": 1.05,
                  "persona": "a loud, dramatic Indian aunty who loves gossip"},
     "narrator": {"gemini": "Charon", "kokoro": "bm_george", "speed": 1.08,
                  "persona": "a punchy Indian news-style narrator"},
