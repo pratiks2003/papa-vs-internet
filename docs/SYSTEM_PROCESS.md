@@ -38,6 +38,11 @@
 
 ## Change log
 
+- **2026-12-14 (late):** Storage that lasts for years.
+  - **Salesforce (5 MB, about 2 KB a record):** nightly cleanup at 03:00 IST. Logs, logins and unused news are kept 14 days; used news 90; usage rows 60; held, rejected or stuck episodes 30; posted episodes and posts 120; topic memory 180. Characters, sources, playbook, lessons and any episode still waiting to post are never deleted. Steady state is about 1,300 records (about 2.6 MB). Above 70 % used, every window halves; above 80 %, HQ shows a warning.
+  - **GitHub Pages (1 GB):** only the newest 40 reel folders are kept (about 10 MB each), in one squashed commit.
+  - **Remade reel:** Gemini voices, 66 s, no instruction read aloud. Posted on Instagram and YouTube.
+
 - **2026-12-14:** Admin LWR site live (login only). News, factory and publishers (off) added. Episode 1 made end to end on Actions: 44.8 s, QA pass, held because of Kokoro.
   - **Showrunner:** ships good, fact-checked scripts when rewrites run out.
   - **Voices:** short TTS prompt, length check, pause shortening, speed-up up to 1.18×.
