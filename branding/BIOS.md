@@ -5,9 +5,9 @@
 **Name** (searchable, 30 of 64 characters):
 Papa vs Internet | Scam Alerts
 
-**Bio** (142 of 150 characters):
-Real Indian scams & phone tech, explained easy 📱
-A family sitcom: Papa vs the Internet 😅
+**Bio** (144 of 150 characters):
+Papa has a smartphone. The scammers know it 😅
+Real Indian scams, explained in easy words 📱
 Send this to your parents 🙏
 New reel daily · 9 PM IST
 
@@ -21,18 +21,19 @@ New reel daily · 9 PM IST
 
 **Channel name:** Papa vs Internet
 
-**Description** (about 700 of 1000 characters):
-Papa just got a "wedding card" on WhatsApp. Should he open it? 😅
+**Description** (846 of 1000 characters):
+Papa has a smartphone. The scammers know it. 😅
 
-Papa vs Internet is a short family sitcom about the scams and phone tech that trip up Indian parents every day. Papa falls for it (almost), Chintu explains how the trick really works, step by step and in easy words, and Mummy has the last word.
+Papa vs Internet is a little family sitcom from India. Every day Papa runs into a real scam or a confusing bit of phone tech: a "KYC update" call, a QR code to "receive" money, a wedding card that is secretly an app. He almost falls for it. Chintu stops him and explains how the trick really works, step by step, in plain words. And Mummy always gets the last laugh.
 
-Every episode is based on a real, recent case reported in India: UPI and QR code scams, fake KYC calls, APK files on WhatsApp, digital arrest calls, OTP fraud and more.
+Every episode is based on a real, recent case reported in India. You will laugh, and you will learn the one sign that gives the scam away.
+
+👨‍👩‍👦 Made for families: watch it with your parents, or send it to them. It could save them a lot of money.
 
 🕘 New Short every day at 9 PM IST
-🙏 Watch with your parents, or send it to them
-📞 Lost money to a scam? Call 1930 or report at cybercrime.gov.in
+📞 Lost money to a scam? Call 1930 right away, or report it at cybercrime.gov.in
 
-Funny first, true always. No real victims are named or shown.
+Funny first. True always. No real victims are ever named or shown.
 
 **Channel keywords:**
 scam alert india, upi scam, whatsapp scam, cyber fraud awareness, online fraud india, digital arrest scam, otp fraud, qr code scam, family comedy, papa vs internet
