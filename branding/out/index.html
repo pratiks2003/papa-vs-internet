@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Papa vs Internet brand kit</title>
+<meta name="claude:search" content="A brand kit page for the Papa vs Internet channel: profile picture, logo, YouTube banner, Instagram story highlight covers and watermark, plus ready-to-copy Instagram and YouTube bios. Images are shown large to press and save on a phone, each text block has a Copy button. Dark navy page with a red and yellow badge, like a social media profile kit.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Poppins:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#16133a;--ink:#fff;--card:#221e52;--red:#ff4d4d;--yel:#ffe14d;--mute:#c9c6ef}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:auto;padding:20px 16px 60px}
+header{text-align:center;padding:18px 0 8px}
+header img{width:min(62vw,300px);border-radius:50%;display:block;margin:0 auto 14px}
+h1{font:32px/1.05 Anton,sans-serif;margin:0}
+h1 b{color:var(--yel);font-weight:400}
+header p{color:var(--mute);margin:8px 0 0}
+h2{font:28px/1.1 Anton,sans-serif;margin:40px 0 4px;letter-spacing:.01em}
+.how{color:var(--mute);margin:0 0 14px;font-size:15px}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}
+.card h3{margin:0 0 4px;font-size:17px}
+.card .sz{color:var(--mute);font-size:13px;margin:0 0 10px}
+.card img{width:100%;display:block;border-radius:10px}
+.check{background-image:conic-gradient(#3a3570 25%,#2a2660 0 50%,#3a3570 0 75%,#2a2660 0);background-size:24px 24px;border-radius:10px;padding:12px}
+.hls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.hls figure{margin:0;text-align:center;font-size:13px;color:var(--mute)}
+.hls img{border-radius:10px;aspect-ratio:9/16;object-fit:cover}
+.txt{white-space:pre-wrap;background:#0f0d2a;border-radius:10px;padding:12px;margin:0;font:15px/1.5 Poppins,sans-serif}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.row h3{margin:0}
+button{font:700 15px Poppins,sans-serif;background:var(--yel);color:#1b1840;border:0;border-radius:22px;min-height:44px;padding:0 18px;cursor:pointer;flex:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.steps{margin:6px 0 0;padding-left:20px;color:var(--mute);font-size:15px}
+</style></head><body><main>
+<header>
+  <img src="profile-picture-1080.png" alt="Profile picture: shocked Papa with the Papa vs Internet badge">
+  <h1>PAPA <b>vs</b> INTERNET brand kit</h1>
+  <p>Press and hold any image, then tap "Save to Photos".</p>
+</header>
+
+<h2>Profile picture</h2>
+<p class="how">For Instagram and YouTube. Made for the round crop.</p>
+<div class="card"><h3>Profile picture</h3><p class="sz">1080 × 1080 PNG</p><img src="profile-picture-1080.png" alt="Profile picture"></div>
+
+<h2>YouTube banner</h2>
+<p class="how">YouTube Studio → Customisation → Branding → Banner image. Phones show only the middle strip (Papa, the title and Chintu). TVs show the whole picture.</p>
+<div class="card"><h3>Banner</h3><p class="sz">2560 × 1440 PNG</p><img src="youtube-banner-2560x1440.png" alt="YouTube banner with the family"></div>
+
+<h2>Instagram story highlights</h2>
+<p class="how">On your profile: tap a highlight → Edit highlight → Edit cover → pick the image from Photos.</p>
+<div class="card hls" id="hls"></div>
+
+<h2>Logo and watermark</h2>
+<p class="how">Transparent PNGs. The watermark goes in YouTube Studio → Customisation → Branding → Video watermark, shown for the entire video.</p>
+<div class="card"><h3>Logo (wordmark)</h3><p class="sz">1900 × 560 PNG, transparent</p><div class="check"><img src="logo-wordmark.png" alt="Papa vs Internet wordmark"></div></div>
+<div class="card"><h3>YouTube watermark</h3><p class="sz">300 × 300 PNG, transparent</p><div class="check" style="max-width:180px"><img src="youtube-watermark-300.png" alt="Round Papa watermark"></div></div>
+
+<h2>Instagram text</h2>
+<div id="ig"></div>
+
+<h2>YouTube text</h2>
+<div id="yt"></div>
+
+<h2>Where each one goes</h2>
+<div class="card"><ol class="steps">
+<li>Instagram: Edit profile → change picture, Name, Bio, Category, Link.</li>
+<li>YouTube app: Your channel → pencil → profile picture, banner, name, description.</li>
+<li>Keywords and watermark are only in YouTube Studio on a computer (studio.youtube.com).</li>
+</ol></div>
+</main>
+<script>{
+const hl=[['scams','Scams'],['upi','UPI'],['whatsapp','WhatsApp'],['tips','Tips'],['family','Family'],['help','1930 Help']];
+document.getElementById('hls').innerHTML=hl.map(([f,n])=>`<figure><img src="highlight-${f}.png" alt="${n} highlight cover"><figcaption>${n}</figcaption></figure>`).join('');
+const ig=[
+ ['Name (30 of 64 characters)','Papa vs Internet | Scam Alerts'],
+ ['Bio (142 of 150 characters)','Real Indian scams & phone tech, explained easy 📱\nA family sitcom: Papa vs the Internet 😅\nSend this to your parents 🙏\nNew reel daily · 9 PM IST'],
+ ['Category','Digital creator'],
+ ['Link','https://youtube.com/@papavsinternet']];
+const yt=[
+ ['Channel name','Papa vs Internet'],
+ ['Description','Papa just got a "wedding card" on WhatsApp. Should he open it? 😅\n\nPapa vs Internet is a short family sitcom about the scams and phone tech that trip up Indian parents every day. Papa falls for it (almost), Chintu explains how the trick really works, step by step and in easy words, and Mummy has the last word.\n\nEvery episode is based on a real, recent case reported in India: UPI and QR code scams, fake KYC calls, APK files on WhatsApp, digital arrest calls, OTP fraud and more.\n\n🕘 New Short every day at 9 PM IST\n🙏 Watch with your parents, or send it to them\n📞 Lost money to a scam? Call 1930 or report at cybercrime.gov.in\n\nFunny first, true always. No real victims are named or shown.'],
+ ['Keywords (YouTube Studio → Settings → Channel)','scam alert india, upi scam, whatsapp scam, cyber fraud awareness, online fraud india, digital arrest scam, otp fraud, qr code scam, family comedy, papa vs internet'],
+ ['Banner link','Instagram: https://instagram.com/papavsinternet']];
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const all=[];
+const put=(id,list)=>{document.getElementById(id).innerHTML=list.map(([h,t])=>{all.push(t);return `<div class="card"><div class="row"><h3>${esc(h)}</h3><button data-i="${all.length-1}">Copy</button></div><p class="txt">${esc(t)}</p></div>`}).join('')};
+put('ig',ig);put('yt',yt);
+document.addEventListener('click',async e=>{const b=e.target.closest('button[data-i]');if(!b)return;
+ try{await navigator.clipboard.writeText(all[b.dataset.i]);b.textContent='Copied ✓'}catch(_){b.textContent='Press and hold the text'}
+ setTimeout(()=>b.textContent='Copy',2000)});
+}</script>
+</body></html>

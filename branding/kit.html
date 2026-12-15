@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+@font-face{font-family:Anton;src:url(../assets/fonts/Anton-Regular.ttf)}
+@font-face{font-family:Poppins;font-weight:800;src:url(../assets/fonts/Poppins-ExtraBold.ttf)}
+@font-face{font-family:Poppins;font-weight:600;src:url(../assets/fonts/Poppins-SemiBold.ttf)}
+*{margin:0;box-sizing:border-box}
+body{background:transparent;font-family:Poppins}
+.art{position:relative;overflow:hidden;margin:20px}
+.navy{background:radial-gradient(circle at 50% 40%,#2e2a6b 0%,#1b1840 55%,#120f2c 100%)}
+.badge{font-family:Anton;color:#fff;background:#ff4d4d;border-radius:.22em;padding:.08em .38em .1em;display:inline-block;
+  transform:rotate(-3deg);box-shadow:0 .08em 0 #b3262e;letter-spacing:.01em;white-space:nowrap;line-height:1.15}
+.badge b{color:#ffe14d;font-weight:400}
+.st{position:absolute;border-radius:50%}
+.dots{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 2px,transparent 2px);background-size:36px 36px}
+
+/* profile picture 1080 */
+#profile{width:1080px;height:1080px;background:#ffe14d}
+#profile .ring{position:absolute;inset:0;background:repeating-conic-gradient(#ffd21f 0 10deg,#ffe14d 10deg 20deg)}
+#profile .st{width:820px;height:820px;left:130px;top:70px}
+#profile .badge{position:absolute;left:50%;bottom:150px;font-size:92px;transform:translateX(-50%) rotate(-4deg)}
+
+/* wordmark logo, transparent */
+#logo{width:1900px;height:560px;display:flex;align-items:center;justify-content:center;background:transparent}
+#logo .badge{font-size:200px}
+
+/* YouTube banner 2560x1440, safe area 1546x423 centred */
+#banner{width:2560px;height:1440px}
+#banner .safe{position:absolute;left:507px;top:508px;width:1546px;height:423px;display:flex;align-items:center;justify-content:center}
+#banner .title{text-align:center}
+#banner .badge{font-size:112px}
+#banner .tag{color:#fff;font-weight:800;font-size:40px;margin-top:26px;line-height:1.15}
+#banner .tag span{color:#ffe14d}
+#banner .when{display:inline-block;margin-top:20px;color:#1b1840;background:#ffe14d;font-weight:800;font-size:30px;padding:8px 26px;border-radius:40px}
+#banner .st{width:290px;height:290px}
+
+/* highlight covers 1080x1920, icon in the centre circle */
+.hl{width:1080px;height:1920px;display:flex;align-items:center;justify-content:center}
+.hl .disc{width:640px;height:640px;border-radius:50%;background:#ff4d4d;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  box-shadow:0 0 0 22px #ffe14d}
+.hl .ico{font-size:270px;line-height:1}
+.hl .lbl{font-family:Anton;color:#fff;font-size:84px;margin-top:12px;letter-spacing:.02em}
+
+/* YouTube watermark 300x300, transparent */
+#mark{width:300px;height:300px;background:transparent}
+#mark .st{width:300px;height:300px;left:0;top:0}
+</style></head><body>
+
+<div class="art" id="profile"><div class="ring"></div>
+  <img class="st" src="../assets/characters/stickers/papa_shocked.png">
+  <div class="badge">PAPA <b>vs</b> INTERNET</div></div>
+
+<div class="art" id="logo"><div class="badge">PAPA <b>vs</b> INTERNET</div></div>
+
+<div class="art navy" id="banner"><div class="dots"></div>
+  <img class="st" style="left:150px;top:575px" src="../assets/characters/stickers/mummy_smug.png">
+  <img class="st" style="left:530px;top:575px" src="../assets/characters/stickers/papa_shocked.png">
+  <img class="st" style="left:1740px;top:575px" src="../assets/characters/stickers/chintu_smug.png">
+  <img class="st" style="left:2120px;top:575px" src="../assets/characters/stickers/bua_laughing.png">
+  <div class="safe"><div class="title">
+    <div class="badge">PAPA <b>vs</b> INTERNET</div>
+    <div class="tag">Real scams. Phone tech. <span>Explained easy.</span></div>
+    <div class="when">NEW REEL DAILY · 9 PM IST</div>
+  </div></div></div>
+
+<div class="art navy hl" id="hl-scams"><div class="disc"><div class="ico">🚨</div><div class="lbl">SCAMS</div></div></div>
+<div class="art navy hl" id="hl-upi"><div class="disc"><div class="ico">💸</div><div class="lbl">UPI</div></div></div>
+<div class="art navy hl" id="hl-whatsapp"><div class="disc"><div class="ico">💬</div><div class="lbl">WHATSAPP</div></div></div>
+<div class="art navy hl" id="hl-tips"><div class="disc"><div class="ico">💡</div><div class="lbl">TIPS</div></div></div>
+<div class="art navy hl" id="hl-family"><div class="disc"><div class="ico">🏠</div><div class="lbl">FAMILY</div></div></div>
+<div class="art navy hl" id="hl-help"><div class="disc"><div class="ico">📞</div><div class="lbl">1930 HELP</div></div></div>
+
+<div class="art" id="mark"><img class="st" src="../assets/characters/stickers/papa_shocked.png"></div>
+</body></html>
