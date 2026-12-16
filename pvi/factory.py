@@ -186,10 +186,11 @@ def daily(sf: Salesforce, test: bool, if_needed: bool = False) -> None:
             pump(sf, timeout_s=600)
 
 
-def post(sf: Salesforce, platform: str) -> None:
+def post(sf: Salesforce, platform: str, now: bool = False) -> None:
     """Guarded posting. Salesforce decides (the admin site's Posting switch, Pause, limits, owner approval):
-    post/next returns an episode only when every check passes."""
-    nxt = sf.get(f"post/next?platform={platform}")
+    post/next returns an episode only when every check passes, and only in the posting window after the HQ post
+    time (GitHub's timer can fire hours late). now=True is the owner's deliberate manual "post now"."""
+    nxt = sf.get(f"post/next?platform={platform}" + ("&now=1" if now else ""))
     if not nxt.get("episode"):
         log(f"nothing to post: {nxt.get('reason')}")
         return
@@ -217,6 +218,7 @@ def main(argv: List[str] = None) -> None:
     ap.add_argument("--test", action="store_true")
     ap.add_argument("--if-needed", action="store_true", help="scheduled runs: skip if today's episode exists")
     ap.add_argument("--platform", default="Instagram")
+    ap.add_argument("--now", action="store_true", help="manual: post now instead of waiting for the HQ post time")
     a = ap.parse_args(argv)
     sf = Salesforce()
     if a.cmd == "daily":
@@ -230,7 +232,7 @@ def main(argv: List[str] = None) -> None:
         if render_next(sf).get("rendered"):
             pump(sf, timeout_s=600)
     else:
-        post(sf, a.platform)
+        post(sf, a.platform, a.now)
 
 
 if __name__ == "__main__":

@@ -32,7 +32,7 @@ public without sharing class PviGitHub {
             for (String slot : pb.Post_Times_IST__c.split(',')) {
                 Integer sm = minutes(slot);
                 if (sm != null && m >= sm && m < sm + SLOT_MIN
-                        && (PviApi.postNext('Instagram').get('episode') != null || PviApi.postNext('YouTube').get('episode') != null)) {
+                        && (PviApi.postNext('Instagram', now, false).get('episode') != null || PviApi.postNext('YouTube', now, false).get('episode') != null)) {
                     out.add(new Dispatch('post.yml', new Map<String, Object>{ 'platform' => 'both' }));
                     break;
                 }

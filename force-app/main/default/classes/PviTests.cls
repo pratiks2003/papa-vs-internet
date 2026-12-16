@@ -105,16 +105,16 @@ private class PviTests {
         System.assertEquals('Ready', ep(id).Status__c);
 
         // guard: posting disabled -> nothing; then enabled but owner has not approved -> nothing
-        System.assertEquals('posting disabled', PviApi.postNext('Instagram').get('reason'));
+        System.assertEquals('posting disabled', PviApi.postNext('Instagram', Datetime.now(), true).get('reason'));
         Playbook__c pb = [SELECT Id FROM Playbook__c LIMIT 1];
         pb.Posting_Enabled__c = true;
         update pb;
         PviGuard.reset();
-        System.assertEquals(null, PviApi.postNext('Instagram').get('episode'));
+        System.assertEquals(null, PviApi.postNext('Instagram', Datetime.now(), true).get('episode'));
         // approving the preview starts the final (Gemini) render; a preview can never post
         PviAdminController.approve(tok(), id);
         System.assertEquals('Approved', ep(id).Status__c);
-        System.assertEquals(null, PviApi.postNext('Instagram').get('episode'));
+        System.assertEquals(null, PviApi.postNext('Instagram', Datetime.now(), true).get('episode'));
         Map<String, Object> fin = PviApi.renderNext();
         System.assertEquals(true, fin.get('final'));
         PviApi.renderResult(new Map<String, Object>{ 'episode' => id, 'ok' => true, 'video_url' => 'https://x/final.mp4',
@@ -122,11 +122,11 @@ private class PviTests {
             'youtube' => new Map<String, Object>{ 'title' => 't', 'description' => 'd', 'tags' => new List<Object>{ 'a' } },
             'qa' => new Map<String, Object>{ 'craft_pass' => true, 'primary_voice' => true, 'issues' => new List<Object>() } });
         System.assertEquals('Ready', ep(id).Status__c, 'final render needs no second review');
-        System.assertEquals(id, (Id) PviApi.postNext('Instagram').get('episode'));
+        System.assertEquals(id, (Id) PviApi.postNext('Instagram', Datetime.now(), true).get('episode'));
         PviApi.postResult(new Map<String, Object>{ 'episode' => id, 'platform' => 'Instagram', 'ok' => true, 'external_id' => 'ig1' });
         System.assertEquals('Posted', ep(id).Status__c);
-        System.assertEquals(id, (Id) PviApi.postNext('YouTube').get('episode'), 'posted on Instagram, still due on YouTube');
-        System.assertEquals(null, PviApi.postNext('Instagram').get('episode'), 'never posts the same reel twice');
+        System.assertEquals(id, (Id) PviApi.postNext('YouTube', Datetime.now(), true).get('episode'), 'posted on Instagram, still due on YouTube');
+        System.assertEquals(null, PviApi.postNext('Instagram', Datetime.now(), true).get('episode'), 'never posts the same reel twice');
         // 90-minute gap
         PviGuard.Verdict v = PviGuard.canPost('Instagram', Datetime.now());
         System.assert(!v.allowed && v.reason.contains('min'), v.reason);
@@ -229,7 +229,7 @@ private class PviTests {
             'blocked' => true, 'error' => 'API access blocked' });
         System.assertEquals(true, r.get('paused'));
         PviGuard.reset();
-        System.assertEquals('paused', PviApi.postNext('YouTube').get('reason'));
+        System.assertEquals('paused', PviApi.postNext('YouTube', Datetime.now(), true).get('reason'));
     }
 
     @IsTest
@@ -430,6 +430,22 @@ private class PviTests {
         System.assertEquals('Writing', ep(id).Status__c);
         System.assertEquals(0, PviAdminController.runs(tok(), 5).size());
         Test.stopTest();
+    }
+
+    @IsTest
+    static void postsOnlyAtTheHqTime() {
+        Playbook__c pb = PviGuard.playbook();
+        pb.Post_Times_IST__c = '21:00';
+        update pb;
+        Datetime at = Datetime.newInstanceGmt(2026, 12, 15, 15, 40, 0);       // 21:10 IST
+        Datetime early = Datetime.newInstanceGmt(2026, 12, 15, 12, 9, 0);     // 17:39 IST: GitHub's late timer
+        Datetime late = Datetime.newInstanceGmt(2026, 12, 15, 17, 0, 0);      // 22:30 IST
+        System.assert(PviGuard.inPostWindow(at));
+        System.assert(!PviGuard.inPostWindow(early));
+        System.assert(!PviGuard.inPostWindow(late));
+        pb.Post_Times_IST__c = '23:30';
+        update pb;
+        System.assert(PviGuard.inPostWindow(Datetime.newInstanceGmt(2026, 12, 15, 18, 50, 0)), '00:20 IST: window crosses midnight');
     }
 
     @IsTest

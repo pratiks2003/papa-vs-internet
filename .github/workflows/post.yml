@@ -2,16 +2,21 @@ name: Post (guarded)
 
 # The admin site's Posting switch is the only control: Salesforce returns an episode to post only when posting is
 # enabled, not paused, within limits, and the reel is owner-approved. Meta calls happen only here (GitHub Actions).
+# Salesforce also refuses outside the posting window after each HQ post time, so a late GitHub timer posts nothing.
 # Nightly slot 21:00 IST (owner's choice).
 on:
   schedule:
-    - cron: "30 15 * * *"     # 21:00 IST (GitHub can start a few minutes late)
+    - cron: "30 15 * * *"     # 21:00 IST (GitHub can start hours late: Salesforce then refuses)
   workflow_dispatch:
     inputs:
       platform:
         type: choice
         options: [both, Instagram, YouTube]
         default: both
+      now:
+        description: "Post now, not at the HQ time (only when you ask for it)"
+        type: boolean
+        default: false
 
 concurrency:
   group: posting
@@ -38,9 +43,9 @@ jobs:
           python-version: "3.12"
       - name: Post (one platform)
         if: github.event_name == 'workflow_dispatch' && inputs.platform != 'both'
-        run: python -m pvi.factory post --platform ${{ inputs.platform }}
+        run: python -m pvi.factory post --platform ${{ inputs.platform }} ${{ inputs.now && '--now' || '' }}
       - name: "Post to both (21:00 IST slot, started by Salesforce or the GitHub timer)"
         if: github.event_name == 'schedule' || inputs.platform == 'both'
         run: |
-          python -m pvi.factory post --platform Instagram
-          python -m pvi.factory post --platform YouTube
+          python -m pvi.factory post --platform Instagram ${{ inputs.now && '--now' || '' }}
+          python -m pvi.factory post --platform YouTube ${{ inputs.now && '--now' || '' }}

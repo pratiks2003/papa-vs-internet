@@ -81,6 +81,14 @@ class PostGuardTests(unittest.TestCase):
         pub.assert_not_called()
         sf.post.assert_not_called()
 
+    def test_only_manual_post_asks_to_skip_the_time_window(self):
+        sf = mock.Mock()
+        sf.get.return_value = {"episode": None, "reason": "not posting time"}
+        factory.post(sf, "YouTube")
+        self.assertEqual(sf.get.call_args[0][0], "post/next?platform=YouTube")
+        factory.post(sf, "YouTube", now=True)
+        self.assertEqual(sf.get.call_args[0][0], "post/next?platform=YouTube&now=1")
+
     def test_blocked_stops_and_reports(self):
         sf = mock.Mock()
         sf.get.return_value = {"episode": "a01", "video_url": "https://x/r.mp4", "ig_caption": "c"}

@@ -67,6 +67,29 @@ public without sharing class PviGuard {
         return new Verdict(true, 'ok');
     }
 
+    public static final Integer POST_WINDOW_MIN = 75;   // a slot stays open this long (GitHub can start late)
+
+    /** True from each HQ post time (IST) until POST_WINDOW_MIN later. A late GitHub timer outside it posts nothing. */
+    public static Boolean inPostWindow(Datetime now) {
+        Playbook__c pb = playbook();
+        if (pb == null || String.isBlank(pb.Post_Times_IST__c)) {
+            return false;
+        }
+        Integer m = Integer.valueOf(now.format('H', 'Asia/Kolkata')) * 60 + Integer.valueOf(now.format('m', 'Asia/Kolkata'));
+        for (String slot : pb.Post_Times_IST__c.split(',')) {
+            List<String> hm = slot.trim().split(':');
+            if (hm.size() != 2 || !hm[0].trim().isNumeric() || !hm[1].trim().isNumeric()) {
+                continue;
+            }
+            Integer sm = Integer.valueOf(hm[0].trim()) * 60 + Integer.valueOf(hm[1].trim());
+            Integer d = Math.mod(m - sm + 1440, 1440);   // minutes since the slot, across midnight
+            if (d < POST_WINDOW_MIN) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** May this episode be posted (owner approval, QA, not a fallback voice)? */
     public static Verdict episodeOk(Episode__c e) {
         Playbook__c pb = playbook();

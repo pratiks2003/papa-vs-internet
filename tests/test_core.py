@@ -250,9 +250,17 @@ class SoundTest(unittest.TestCase):
         for name, x in bank.items():
             p = np.abs(np.fft.rfft(x)) ** 2
             f = np.fft.rfftfreq(len(x), 1 / audio.SR)
-            self.assertLess(p[f > 3000].sum() / p.sum(), 0.1, name)
+            self.assertLess(p[f > 3000].sum() / p.sum(), 0.01, name)
         for name in ("whoosh", "swoosh", "lock", "tick"):
             self.assertLess(np.abs(bank[name]).max(), 0.5, name)
+
+    def test_music_has_no_hiss(self):
+        from pvi import audio
+        for seed in range(4):
+            m = audio.music(8.0, seed)
+            p = np.abs(np.fft.rfft(m)) ** 2
+            f = np.fft.rfftfreq(len(m), 1 / audio.SR)
+            self.assertLess(p[f > 3000].sum() / p.sum(), 0.005, seed)
 
     def test_plain_scene_changes_are_silent(self):
         s = {"beats": [{"c": "scene", "lines": [{"who": "papa", "text": "Hello"}]},

@@ -9,6 +9,7 @@
  *  GET  /pvi/v1/render/next                              claim the next approved episode to render
  *  POST /pvi/v1/render/result  {...}                     render facts (video, cover, QA, captions)
  *  GET  /pvi/v1/post/next?platform=Instagram             guarded: the episode to post now, or why not
+ *                                    (only in the posting window after an HQ post time; &now=1 = owner's manual 'post now')
  *  POST /pvi/v1/post/result    {...}                     posting outcome
  *  POST /pvi/v1/metrics        {posts:[...]}             platform metrics
  *  GET  /pvi/v1/ledger?day=    POST /pvi/v1/ledger       usage ledger (Cloudflare Neurons, TTS, LLM)
@@ -27,7 +28,7 @@ global with sharing class PviApi {
         } else if (path == 'render/next') {
             out = renderNext();
         } else if (path == 'post/next') {
-            out = postNext(req.params.get('platform'));
+            out = postNext(req.params.get('platform'), Datetime.now(), req.params.get('now') == '1');
         } else if (path == 'ledger') {
             out = ledgerGet(req.params.get('day'));
         } else if (path == 'config') {
@@ -247,10 +248,18 @@ global with sharing class PviApi {
 
     // ---------- posting (guarded) ----------
     public static Map<String, Object> postNext(String platform) {
+        return postNext(platform, Datetime.now(), false);
+    }
+
+    /** now: the time to judge; manual: the owner's deliberate 'post now' (skips only the time window, never the guard). */
+    public static Map<String, Object> postNext(String platform, Datetime now, Boolean manual) {
         String p = String.isBlank(platform) ? 'Instagram' : platform;
-        PviGuard.Verdict g = PviGuard.canPost(p, Datetime.now());
+        PviGuard.Verdict g = PviGuard.canPost(p, now);
         if (!g.allowed) {
             return new Map<String, Object>{ 'episode' => null, 'reason' => g.reason };
+        }
+        if (manual != true && !PviGuard.inPostWindow(now)) {
+            return new Map<String, Object>{ 'episode' => null, 'reason' => 'not posting time: waits for ' + PviGuard.playbook().Post_Times_IST__c + ' IST' };
         }
         Set<Id> done = new Set<Id>();
         for (Social_Post__c sp : [SELECT Episode__c FROM Social_Post__c WHERE Platform__c = :p AND Status__c IN ('Posted', 'Queued')]) {

@@ -31,7 +31,7 @@ def sfx_bank(rng) -> Dict[str, np.ndarray]:
     noise = lambda dur, dec, amp: rng.standard_normal(int(dur * SR)) * np.exp(-np.arange(int(dur * SR)) / (SR * dec)) * amp
     n = lambda d: int(d * SR)
     return {
-        "boom": _tone(55, .9, 4, 1.0) + noise(.9, .08, .4),
+        "boom": _tone(55, .9, 4, 1.0) + np.pad(_air(rng, .3, .3, 40.0, 250.0), (0, n(.9) - n(.3))),   # deep thud, no static crack
         "whoosh": _air(rng, .45, .22),
         "swoosh": _air(rng, .3, .14),
         "pop": _tone(880, .12, 40) + _tone(1320, .12, 50, .15),
@@ -63,8 +63,7 @@ def music(end: float, seed: int) -> np.ndarray:
     t = np.arange(int(.3 * SR)) / SR
     kick = np.sin(2 * np.pi * (110 * np.exp(-t * 30) + 48) * t) * np.exp(-t * 10) * .9
     noise = lambda dur, dec, amp: rng.standard_normal(int(dur * SR)) * np.exp(-np.arange(int(dur * SR)) / (SR * dec)) * amp
-    sn = noise(.18, .04, .3) + _tone(190, .18, 25, .22)
-    hat = noise(.04, .006, .1)
+    sn = _air(rng, .18, .2, 120.0, 600.0) + _tone(190, .18, 25, .22)   # soft snare: no hiss (owner: static sounds like sparks)
 
     def put(x, at, g=1.0):
         s = int(at * SR)
@@ -78,9 +77,8 @@ def music(end: float, seed: int) -> np.ndarray:
         bar = (i // 4) % 4
         root = mood["roots"][bar]
         put(kick if i % 2 == 0 else sn, at)
-        put(hat, at + beat / 2)
         bt = np.arange(int(beat * .9 * SR)) / SR
-        put(np.sign(np.sin(2 * np.pi * root * bt)) * np.exp(-bt * 4) * .08, at)
+        put((np.sin(2 * np.pi * root * bt) + .3 * np.sin(4 * np.pi * root * bt)) * np.exp(-bt * 4) * .1, at)   # round bass, not buzzy
         if i % 2 == 0:
             put(sum(_tone(root * h, beat * 1.9, 1.2, .02) for h in (4, 5, 6)), at)
         i += 1
