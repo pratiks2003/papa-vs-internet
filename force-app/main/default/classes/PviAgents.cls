@@ -32,6 +32,30 @@ public with sharing class PviAgents {
         return out.isEmpty() ? '(none yet)' : String.join(out, '\n');
     }
 
+    public static final Integer REPEAT_DAYS = 7;
+    public static final List<String> SCAM_TYPES = new List<String>{
+        'digital arrest', 'upi collect request', 'qr code', 'malicious app or apk', 'kyc update', 'otp sharing',
+        'fake customer care', 'investment or trading', 'part-time job or task', 'loan app', 'sextortion', 'courier or parcel',
+        'electricity or utility bill', 'lottery or prize', 'impersonation of a friend or relative', 'sim swap',
+        'phishing link or fake website', 'screen sharing or remote access', 'credit card or bank call', 'other' };
+
+    /** Map the scout's label onto the fixed list (unknown = other). */
+    public static String scamType(String raw) {
+        String t = raw == null ? '' : raw.trim().toLowerCase();
+        return SCAM_TYPES.contains(t) ? t : 'other';
+    }
+
+    /** Scam types covered in the last REPEAT_DAYS days ('other' is never blocked). */
+    public static Set<String> blockedScamTypes() {
+        Set<String> out = new Set<String>();
+        Date since = Date.today().addDays(-REPEAT_DAYS);
+        for (Topic_Memory__c t : [SELECT Keywords__c FROM Topic_Memory__c WHERE Covered_On__c >= :since AND Keywords__c != null]) {
+            out.add(t.Keywords__c);
+        }
+        out.remove('other');
+        return out;
+    }
+
     public static String recentTopics() {
         List<String> out = new List<String>();
         for (Topic_Memory__c t : [SELECT Topic__c, Tech__c, Covered_On__c FROM Topic_Memory__c ORDER BY Covered_On__c DESC LIMIT 25]) {
@@ -77,11 +101,13 @@ public with sharing class PviAgents {
             + 'from police, RBI, I4C, NPCI, CERT-In, PIB), with one clear technology inside it. If no item is good (old, vague, '
             + 'not India, no clear tech, already covered), choose a pure tech explainer instead and name its topic.\n\n'
             + 'PLAYBOOK\n' + playbookText() + '\nEpisodes by kind in the last 14 days: ' + JSON.serialize(kindCounts)
-            + '\n\nALREADY COVERED (avoid repeats unless there is a genuinely new twist)\n' + recentTopics()
+            + '\n\nALREADY COVERED\n' + recentTopics()
+            + '\n\nBLOCKED SCAM TYPES (covered in the last ' + REPEAT_DAYS + ' days: never pick these, even with a new article): '
+            + JSON.serialize(blockedScamTypes()) + '\nSCAM TYPES (label your pick with exactly one): ' + JSON.serialize(SCAM_TYPES)
             + '\n\nLESSONS\n' + lessons('Scout') + '\n\nTODAY: ' + String.valueOf(Date.today())
             + '\n\nCANDIDATES (JSON)\n' + JSON.serialize(rows)
             + '\n\nAnswer with JSON only: {"decision": "scam" | "explainer", "pick_id": "<candidate id or null>", '
-            + '"score": 0-10, "reason": "<= 200 chars", "tech": "the technology to explain", '
+            + '"score": 0-10, "reason": "<= 200 chars", "tech": "the technology to explain", "scam_type": "one of SCAM TYPES", '
             + '"explainer_topic": "<only for explainer: e.g. How does UPI know who to pay?>", "backup_ids": ["..."]}';
     }
 
@@ -115,9 +141,18 @@ public with sharing class PviAgents {
         return 'You are the head writer of ' + SHOW + '\n\nGOALS: a stranger scrolling stops in the first second; they laugh at '
             + 'least twice; they understand the technology like Papa finally does; they remember ONE rule; they want to send it '
             + 'to their parents. It must feel like TODAY (real dated case). Natural, everyday English, the way a real modern family talks: no stereotyped accents, phrases or caricature (at most an occasional Hindi word where a real family would use one).\n\n'
-            + 'CAST\n' + cast() + '\n\nHARD RULES\n- LENGTH: whatever makes the story great (usually 30-75 s, never over 90 s). Every line must earn its place: a sharp joke or a clear lesson beats filler.\n'
+            + 'CAST\n' + cast() + '\n\nHARD RULES\n- LENGTH: whatever makes the story great. Aim for about 220 spoken words or fewer (90 s); a few more is fine when the story, a joke or the explanation earns them; over 260 never fits. Every line must earn its place.\n'
             + '- EXPLANATION (owner rule): detailed but easy. Walk through how it really works, step by step: what the scammer sends, what happens inside the phone when Papa taps, why it fools people, and the exact sign to spot it. Use a diagram beat (3-5 nodes, one step per line) after the explain card, plus up to 3 explain points. Words a 60-year-old who never used a computer gets at once: short sentences, one idea per line, everyday comparisons; any tech word (APK, OTP, link, app permission) is explained the moment it is said. Papa can ask the questions the viewer would ask. Clear beats clever here; keep the jokes in the scenes.\n'
             + '- In a scene beat, every family member who speaks must be in that scene\'s characters. Use every scene you define.\n'
+            + '- COMEDY (owner rule: noticeably funny, no cliches). Real laughs come from character and surprise:\n'
+            + '  * Banned cliches: "Papa is bad at technology" as the joke itself, "beta, what is WiFi", Papa typing with one finger, '
+            + 'nagging-wife jokes, "kids these days", forwarded-message jokes, laughing at age. Write the joke nobody has heard.\n'
+            + '  * Papa\'s logic is confident, specific and almost right (he has a theory, a system, a proud reason), so the '
+            + 'mistake is funny, not pitiful. Everyone gets a laugh line, not just Papa.\n'
+            + '  * Use real techniques: misdirection (set up one meaning, land another), escalation (each step a bit more absurd), '
+            + 'the rule of three (third item breaks the pattern), a running gag that returns as the final callback, deadpan reactions, '
+            + 'and visual gags in scene actions and screens (a contact saved as "Bank Manager (Real)", a 12-step password on a sticky note).\n'
+            + '  * At least 3 distinct laughs, the biggest near the end. Jokes never mock the victims or make the scam look harmless.\n'
             + '- FRAME (owner rule, fixed): beat 1 = hook (the hook text is the real case, e.g. "REAL CASE: ₹4 LAKH GONE 😱"; the '
             + 'narrator says what really happened, anonymous); beat 2 = news (one short line: who warned and when, then hand over, '
             + 'e.g. "Watch how it happens."); last beat = tip. Source and date go in the caption automatically.\n'
@@ -151,7 +186,9 @@ public with sharing class PviAgents {
     public static String criticPrompt(String scriptJson) {
         return 'You are the Comedy and Clarity critic of ' + SHOW + '\n\nGOAL: tell the showrunner honestly how good this script '
             + 'is and exactly what would make it better. Score 0-10 (calibrated: 5 = an average Reel, 7 = good, 9 = exceptional):\n'
-            + '- funny: would an Indian family actually laugh? Are the jokes specific to these characters?\n'
+            + '- funny: would an Indian family actually laugh out loud? Count the real laughs (need 3+). Cliches (Papa bad at tech as '
+            + 'the joke, one-finger typing, nagging wife, "beta what is WiFi", jokes about age) = funny 5 at most; name a fresher '
+            + 'joke in must_fix. Reward surprise, specific character logic, callbacks and visual gags.\n'
             + '- story: does it play like a short film (Papa wants something, the stakes rise beat by beat, a turn, a payoff or '
             + 'callback at the end), or like a template of facts? A template-like middle = overall 6 at most; say how to make it a story in must_fix.\n'
             + '- clarity: does a non-technical parent understand the technology and the rule? The owner wants a detailed, easy, '
@@ -167,6 +204,10 @@ public with sharing class PviAgents {
 
     // ---------- Showrunner ----------
     public static String showrunnerPrompt(Episode__c ep, Map<String, Object> critic, Integer rewritesLeft, List<String> problems) {
+        return showrunnerPrompt(ep, critic, rewritesLeft, problems, null);
+    }
+
+    public static String showrunnerPrompt(Episode__c ep, Map<String, Object> critic, Integer rewritesLeft, List<String> problems, String lengthNote) {
         return 'You are the Showrunner of ' + SHOW + '\n\nGOAL: one strong Reel a day, every day, without ever posting '
             + 'something false or weak. Decide what happens to this script.\n'
             + '- approve: render it.\n- rewrite: send it back with specific notes (only if rewrites_left > 0 and the fix is clear).\n'
@@ -174,9 +215,12 @@ public with sharing class PviAgents {
             + 'Calibrate on history, not on an ideal: a script at or above recent typical scores with facts_ok should usually be '
             + 'approved. Structural problems listed below must be fixed (rewrite) if rewrites remain.\n'
             + 'The critic\'s must_fix list is polish, not a blocker. When rewrites_left is 0, approve unless the script is false, '
-            + 'unsafe, confusing for parents or clearly below recent scores; a missed polish note is never a reason to hold.\n\n'
+            + 'unsafe, confusing for parents or clearly below recent scores; a missed polish note is never a reason to hold.\n'
+            + 'Length is soft (owner rule): a script a little over the word target is fine when the story, jokes and explanation earn '
+            + 'the words. Ask for a trim only if rewrites remain and the cut would not hurt quality; never hold or reject for length.\n\n'
             + 'EVIDENCE\nfacts_ok: ' + ep.Fact_OK__c + ' (kind: ' + ep.Kind__c + ')\ncritic: ' + JSON.serialize(critic)
-            + '\nstructural problems: ' + JSON.serialize(problems) + '\nrewrites_left: ' + rewritesLeft + '\n' + scoreHistory()
+            + '\nstructural problems: ' + JSON.serialize(problems) + '\nlength: ' + (lengthNote == null ? 'within target' : lengthNote)
+            + '\nrewrites_left: ' + rewritesLeft + '\n' + scoreHistory()
             + '\n\nPLAYBOOK\n' + playbookText() + '\n\nLESSONS\n' + lessons('Showrunner')
             + '\n\nAnswer with JSON only: {"decision": "approve" | "rewrite" | "hold" | "reject", "reason": "<= 200 chars", '
             + '"notes_for_writer": "specific notes if rewrite"}';

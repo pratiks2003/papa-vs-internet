@@ -80,7 +80,7 @@
 
         <!-- LISTS -->
         <template lwc:if={isTest}>
-            <p class="hint">Every reel the system made while testing. Tap one to watch, read the script and approve.</p>
+            <p class="hint">Every test reel, also ones still being made or held (with the reason). Tap one to watch, read the script and approve.</p>
         </template>
         <template lwc:if={isEpisodes}>
             <p class="hint">All episodes, newest first.</p>
@@ -92,7 +92,7 @@
                         <div key={r.Id} class="ep" data-id={r.Id} onclick={open}>
                             <template lwc:if={r.hasCover}><img src={r.Cover_URL__c} alt="cover" class="cover"/></template>
                             <div class="meta">
-                                <div class="hook">{r.Hook__c}</div>
+                                <div class="hook">{r.title}</div>
                                 <div class="sub"><span class={r.badge}>{r.Status__c}</span> · ⭐ {r.score} · {r.dur} · {r.when}</div>
                                 <div class="flag">{r.flag}</div>
                             </div>

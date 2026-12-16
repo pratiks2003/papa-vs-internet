@@ -26,7 +26,7 @@ public without sharing class PviFlow {
 
     private static final String EP_FIELDS = 'Id, Name, Status__c, Kind__c, Topic__c, Tech__c, Hook__c, Script_JSON__c, Signal__c, '
         + 'Critic_JSON__c, Fact_OK__c, Fact_JSON__c, Rewrite_Count__c, Render_Attempts__c, QA_JSON__c, Feedback__c, '
-        + 'Scout_Attempts__c, Is_Test__c, Log__c, Explainer_Topic__c, Craft_Pass__c, Voice_Fallback__c, News_URL__c, News_Source__c, News_Date__c, Decision__c, Decision_Reason__c, Final_Render__c';
+        + 'Scout_Attempts__c, Is_Test__c, Log__c, Explainer_Topic__c, Craft_Pass__c, Voice_Fallback__c, News_URL__c, News_Source__c, News_Date__c, Decision__c, Decision_Reason__c, Final_Render__c, Scam_Type__c';
 
     private static Episode__c nextWork() {
         List<String> order = new List<String>{ 'Rendered', 'In Review', 'Writing', 'Planned' };
@@ -117,7 +117,18 @@ public without sharing class PviFlow {
             }
         }
         s.did = 'scout';
+        String scamType = PviAgents.scamType(PviJson.str(r.json, 'scam_type', ''));
+        if (decision == 'scam' && picked != null && PviAgents.blockedScamTypes().contains(scamType)) {
+            // hard rule (owner): the same kind of scam never runs twice within 7 days
+            update new Scam_Signal__c(Id = picked.Id, Status__c = 'Rejected',
+                Scout_Notes__c = PviJson.cut('same scam type as a recent episode: ' + scamType, 255));
+            ep.Scout_Attempts__c = (ep.Scout_Attempts__c == null ? 0 : ep.Scout_Attempts__c) + 1;
+            appendLog(ep, 'Scout picked a repeat (' + scamType + ', covered in the last ' + PviAgents.REPEAT_DAYS + ' days): ' + picked.Title__c + ' -> scouting again');
+            update ep;
+            return;
+        }
         if (decision == 'scam' && picked != null) {
+            ep.Scam_Type__c = scamType;
             ep.Kind__c = 'scam';
             ep.Signal__c = picked.Id;
             ep.Topic__c = PviJson.cut(picked.Title__c, 255);
@@ -197,7 +208,8 @@ public without sharing class PviFlow {
         ep.Hook__c = PviJson.cut(PviJson.str(sc, 'hook', ''), 255);
         ep.Name = PviJson.cut(PviJson.str(sc, 'topic', ep.Name), 80);
         ep.Critic_JSON__c = null;
-        ep.Feedback__c = problems.isEmpty() ? null : 'STRUCTURE: ' + String.join(problems, '; ');
+        String lengthNote = PviValidator.lengthNote(sc);
+        ep.Feedback__c = !problems.isEmpty() ? 'STRUCTURE: ' + String.join(problems, '; ') : lengthNote;
         ep.Status__c = 'In Review';
         s.did = 'write';
         appendLog(ep, 'Writer draft ' + (Integer.valueOf(ep.Rewrite_Count__c == null ? 0 : ep.Rewrite_Count__c) + 1) + ': '
@@ -225,7 +237,8 @@ public without sharing class PviFlow {
         }
         Integer used = ep.Rewrite_Count__c == null ? 0 : Integer.valueOf(ep.Rewrite_Count__c);
         Integer left = Math.max(0, MAX_REWRITES - used);
-        PviLlm.Result r = PviLlm.callJson('Showrunner', PviAgents.showrunnerPrompt(ep, critic, left, problems), ep.Id, null, ep.Hook__c);
+        String lengthNote = String.isNotBlank(ep.Feedback__c) && ep.Feedback__c.startsWith('LENGTH') ? ep.Feedback__c : null;
+        PviLlm.Result r = PviLlm.callJson('Showrunner', PviAgents.showrunnerPrompt(ep, critic, left, problems, lengthNote), ep.Id, null, ep.Hook__c);
         String d = PviJson.pick(PviJson.str(r.json, 'decision', ''), new Set<String>{ 'approve', 'rewrite', 'hold', 'reject' }, 'hold');
         String reason = PviJson.str(r.json, 'reason', '');
         if (d == 'rewrite' && left == 0) {
@@ -250,7 +263,7 @@ public without sharing class PviFlow {
             ep.Status__c = 'Approved';
             ep.Feedback__c = null;
             insert new Topic_Memory__c(Name = PviJson.cut(ep.Topic__c, 80), Topic__c = ep.Topic__c, Tech__c = ep.Tech__c,
-                Episode__c = ep.Id, Covered_On__c = Date.today());
+                Episode__c = ep.Id, Covered_On__c = Date.today(), Keywords__c = ep.Scam_Type__c);
             if (ep.Signal__c != null) {
                 update new Scam_Signal__c(Id = ep.Signal__c, Status__c = 'Used');
             }

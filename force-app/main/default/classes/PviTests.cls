@@ -19,12 +19,13 @@ private class PviTests {
         public String reviewDecision = 'ready';
         public Boolean factsOk = true;
         public String criticOverall = '7.5';
+        public String scamType = 'qr code';
         public Integer calls = 0;
         public String generate(String model, String prompt) {
             calls++;
             if (prompt.startsWith('You are the Scout')) {
                 Scam_Signal__c s = [SELECT Id FROM Scam_Signal__c LIMIT 1];
-                return 'Sure! ```json\n{"decision":"scam","pick_id":"' + s.Id + '","score":8,"reason":"fresh police warning","tech":"QR codes"}\n```';
+                return 'Sure! ```json\n{"decision":"scam","pick_id":"' + s.Id + '","score":8,"reason":"fresh police warning","tech":"QR codes","scam_type":"' + scamType + '"}\n```';
             }
             if (prompt.startsWith('You are the Fact checker')) {
                 return '{"facts_ok":' + factsOk + ',"independent_sources":2,"official_source":true,"event_date":"2026-12-10",'
@@ -421,7 +422,7 @@ private class PviTests {
         Id id = PviAdminController.requestTest(tok());
         Map<String, Object> ov = PviAdminController.overview(tok());
         System.assert(ov.containsKey('health'));
-        System.assertEquals(0, PviAdminController.episodes(tok(), true, 10).size());
+        System.assertEquals([SELECT COUNT() FROM Episode__c WHERE Is_Test__c = true], PviAdminController.episodes(tok(), true, 10).size(), 'test tab lists every test reel, also held or unfinished');
         System.assertEquals(1, PviAdminController.episodes(tok(), false, 10).size());
         System.assertEquals(id, PviAdminController.episode(tok(), id).Id);
         PviAdminController.savePlaybook(tok(), new Map<String, Object>{ 'Paused__c' => true, 'Post_Times_IST__c' => '19:30', 'Reels_Per_Day__c' => 1 });
@@ -430,6 +431,41 @@ private class PviTests {
         System.assertEquals('Writing', ep(id).Status__c);
         System.assertEquals(0, PviAdminController.runs(tok(), 5).size());
         Test.stopTest();
+    }
+
+    @IsTest
+    static void sameScamTypeNeverRunsTwiceInAWeek() {
+        insert new Topic_Memory__c(Name = 'old', Topic__c = 'old QR story', Covered_On__c = Date.today().addDays(-2), Keywords__c = 'qr code');
+        System.assert(PviAgents.blockedScamTypes().contains('qr code'));
+        System.assertEquals('digital arrest', PviAgents.scamType(' Digital Arrest '));
+        System.assertEquals('other', PviAgents.scamType('something new'));
+        Mock m = new Mock();
+        PviLlm.generator = m;
+        Test.startTest();
+        Id id = PviFlow.plan(true);
+        PviFlow.advance();   // scout picks a QR scam again
+        Test.stopTest();
+        Episode__c e = [SELECT Kind__c, Signal__c, Scout_Attempts__c, Scam_Type__c FROM Episode__c WHERE Id = :id];
+        System.assertEquals(null, e.Signal__c, 'repeat refused');
+        System.assertEquals(1, e.Scout_Attempts__c);
+        System.assertEquals('Rejected', [SELECT Status__c FROM Scam_Signal__c LIMIT 1].Status__c);
+    }
+
+    @IsTest
+    static void lengthIsSoftUntilItCannotFit() {
+        Map<String, Object> s = (Map<String, Object>) JSON.deserializeUntyped(SCRIPT);
+        List<Object> beats = (List<Object>) s.get('beats');
+        Map<String, Object> tip = (Map<String, Object>) beats[beats.size() - 1];
+        List<Object> lines = (List<Object>) tip.get('lines');
+        for (Integer k = 0; k < PviValidator.MAX_WORDS / 10; k++) {
+            lines.add(new Map<String, Object>{ 'who' => 'narrator', 'text' => 'one two three four five six seven eight nine ten' });
+        }
+        System.assertEquals(0, PviValidator.validate(s).size(), 'a little over the target is not a structural problem: ' + PviValidator.validate(s));
+        System.assertNotEquals(null, PviValidator.lengthNote(s));
+        for (Integer k = 0; k < 5; k++) {
+            lines.add(new Map<String, Object>{ 'who' => 'narrator', 'text' => 'one two three four five six seven eight nine ten' });
+        }
+        System.assert(String.join(PviValidator.validate(s), ' ').contains('cannot fit 90 s'), String.valueOf(PviValidator.wordCount(s)));
     }
 
     @IsTest

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Scam_Type__c</fullName>
+    <label>Scam Type</label>
+    <type>Text</type>
+    <length>80</length>
+    <inlineHelpText>Kind of scam (from a fixed list). The same kind never runs twice within 7 days.</inlineHelpText>
+</CustomField>

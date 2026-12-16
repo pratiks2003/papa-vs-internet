@@ -234,7 +234,9 @@ export default class PviAdmin extends LightningElement {
             ...r, when: fmt(r.CreatedDate), score: r.Score_Overall__c != null ? r.Score_Overall__c : '–',
             dur: r.Duration__c ? Math.round(r.Duration__c) + 's' : '', badge: 'badge ' + (r.Status__c || '').replace(' ', ''),
             hasCover: !!r.Cover_URL__c,
-            flag: !r.Video_URL__c ? '' : (r.Final_Render__c ? (r.Voice_Fallback__c ? 'final voice failed' : '🎙 final voice')
+            title: r.Hook__c || r.Name,
+            flag: !r.Video_URL__c ? (r.Status__c === 'Held' || r.Status__c === 'Rejected' || r.Status__c === 'Failed'
+                ? '⏸ ' + r.Status__c + ': ' + (r.Decision_Reason__c || 'see details') : '⏳ being made (' + r.Status__c + ')') : (r.Final_Render__c ? (r.Voice_Fallback__c ? 'final voice failed' : '🎙 final voice')
                 : '👀 preview (draft voice)') + (r.Craft_Pass__c ? '' : ' · QA issues')
         }));
     }

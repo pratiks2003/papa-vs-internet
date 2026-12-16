@@ -11,7 +11,8 @@ public with sharing class PviValidator {
         'papa', 'mummy', 'chintu', 'bua', 'narrator', 'scammer', 'scammer_f'
     };
     // no story-length rules (owner: the story comes first); only a safety ceiling for the 90 s platform cap
-    public static final Integer MAX_WORDS = 220;
+    public static final Integer MAX_WORDS = 220;     // soft target for 90 s (owner: story and jokes may earn a few more)
+    public static final Integer HARD_WORDS = 260;    // past this even the 1.25x speed-up cannot fit 90 s
     static final Set<String> CAST_KEYS = new Set<String>{ 'papa', 'mummy', 'chintu', 'bua' };
 
     public static List<String> validate(Map<String, Object> s) {
@@ -126,8 +127,8 @@ public with sharing class PviValidator {
                 e.add('scene ' + sid + ' is never used: remove it (every scene costs image budget)');
             }
         }
-        if (words > MAX_WORDS) {
-            e.add('too many spoken words (' + words + ', max ' + MAX_WORDS + ' words fits the 90 s limit)');
+        if (words > HARD_WORDS) {
+            e.add('too many spoken words (' + words + '): over ' + HARD_WORDS + ' cannot fit 90 s even sped up; cut ' + (words - MAX_WORDS) + ' words');
         }
         if (!kinds.contains('explain')) {
             e.add('needs an explain beat');
@@ -179,6 +180,17 @@ public with sharing class PviValidator {
             }
         }
         s.put('scenes', keep);
+    }
+
+    /** Soft length note (owner rule): over the target is fine when the story and jokes earn it; never a blocker. */
+    public static String lengthNote(Map<String, Object> s) {
+        Integer w = wordCount(s);
+        if (w <= MAX_WORDS) {
+            return null;
+        }
+        return 'LENGTH (soft, not a blocker): ' + w + ' spoken words, ' + (w - MAX_WORDS) + ' over the ' + MAX_WORDS
+            + '-word target for 90 s. Cut only words that do not serve the story, a joke or the explanation (repeated info, '
+            + 'filler openers, lines that restate the screen). If every word earns its place, keep it.';
     }
 
     public static Integer wordCount(Map<String, Object> s) {

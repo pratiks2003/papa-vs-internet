@@ -156,7 +156,7 @@ public without sharing class PviAdminController {
         if (testOnly == true) {
             return [SELECT Id, Name, Status__c, Kind__c, Hook__c, Score_Overall__c, Duration__c, Video_URL__c, Cover_URL__c,
                         Craft_Pass__c, Voice_Fallback__c, Decision__c, Decision_Reason__c, Owner_Approved__c, Final_Render__c, CreatedDate
-                    FROM Episode__c WHERE Is_Test__c = true AND Video_URL__c != null ORDER BY CreatedDate DESC LIMIT :n];
+                    FROM Episode__c WHERE Is_Test__c = true ORDER BY CreatedDate DESC LIMIT :n];   // all test reels, also held or still being made
         }
         return [SELECT Id, Name, Status__c, Kind__c, Hook__c, Score_Overall__c, Duration__c, Video_URL__c, Cover_URL__c,
                     Craft_Pass__c, Voice_Fallback__c, Decision__c, Decision_Reason__c, Owner_Approved__c, Final_Render__c, CreatedDate
