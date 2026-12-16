@@ -60,6 +60,7 @@ public with sharing class PviValidator {
         Integer words = 0;
         Integer lineCount = 0;
         Set<String> kinds = new Set<String>();
+        List<String> order = new List<String>();
         Boolean hasStop = false;
         Integer i = 0;
         for (Object o : beats) {
@@ -71,6 +72,7 @@ public with sharing class PviValidator {
             }
             String c = PviJson.str(b, 'c', '');
             kinds.add(c);
+            order.add(c);
             if (i == 0 && c != 'hook') {
                 e.add('first beat must be the hook');
             }
@@ -139,6 +141,13 @@ public with sharing class PviValidator {
             }
             if (!hasStop) {
                 e.add('scam episode needs fx stop@k');
+            }
+            // owner rule: the real case opens the reel (right after the hook) and the reel ends on the tip
+            if (order.size() > 1 && order[1] != 'news') {
+                e.add('the news beat (This really happened) must come right after the hook, not later');
+            }
+            if (!order.isEmpty() && order[order.size() - 1] != 'tip') {
+                e.add('the last beat must be the tip');
             }
             Map<String, Object> n = PviJson.obj(s, 'news');
             if (String.isBlank(PviJson.str(n, 'url', '')) || String.isBlank(PviJson.str(n, 'date', ''))) {

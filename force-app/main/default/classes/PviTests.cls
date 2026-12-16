@@ -4,12 +4,12 @@ private class PviTests {
     static final String SCRIPT = '{"kind":"scam","topic":"QR scam","tech":"QR codes","hook":"PAPA ALMOST LOST ₹8,000 😱",'
         + '"scenes":[{"id":"s1","characters":["papa"],"action":"{papa} on a sofa"},{"id":"s2","characters":["papa","mummy"],"action":"{mummy} smiles at {papa}"}],'
         + '"beats":[{"c":"hook","scene":"s1","lines":[{"who":"narrator","text":"Papa almost lost eight thousand rupees."}]},'
+        + '{"c":"news","lines":[{"who":"narrator","text":"This really happened."}]},'
         + '{"c":"chat","data":{"title":"Buyer","messages":[{"from":"them","text":"Scan to *RECEIVE*","at":0}]},"lines":[{"who":"scammer","text":"Just scan this QR code."}]},'
         + '{"c":"upi","data":{"payee":"Rahul","amount":"₹8,000"},"lines":[{"who":"chintu","text":"Papa, STOP! It says paying!"}],"fx":["stop@0"]},'
         + '{"c":"explain_title","hold":1.3},'
         + '{"c":"explain","data":{"compare":{"left":"QR + PIN","right":"Money goes out"}},"lines":[{"who":"chintu","text":"QR plus PIN means you pay."}]},'
         + '{"c":"scene","scene":"s2","lines":[{"who":"mummy","text":"Nobody pays that much for that sofa."}]},'
-        + '{"c":"news","lines":[{"who":"narrator","text":"This really happened."}]},'
         + '{"c":"tip","data":{"rule":"QR + PIN = YOU PAY"},"lines":[{"who":"narrator","text":"Call nineteen thirty."}]}],'
         + '"news":{"date":"2026-12-10","source":"x","line":"y","url":"https://x.org"},'
         + '"seo":{"title":"QR scam","caption":"QR code scam explained","keywords":["qr scam"],"hashtags":["#qr"]}}';
@@ -430,6 +430,17 @@ private class PviTests {
         System.assertEquals('Writing', ep(id).Status__c);
         System.assertEquals(0, PviAdminController.runs(tok(), 5).size());
         Test.stopTest();
+    }
+
+    @IsTest
+    static void realNewsOpensAndTipCloses() {
+        Map<String, Object> s = (Map<String, Object>) JSON.deserializeUntyped(SCRIPT);
+        System.assertEquals(0, PviValidator.validate(s).size(), String.valueOf(PviValidator.validate(s)));
+        List<Object> beats = (List<Object>) s.get('beats');
+        beats.add(beats.remove(1));   // news moved to the end, the old order
+        String errs = String.join(PviValidator.validate(s), ' | ');
+        System.assert(errs.contains('right after the hook'), errs);
+        System.assert(errs.contains('last beat must be the tip'), errs);
     }
 
     @IsTest
