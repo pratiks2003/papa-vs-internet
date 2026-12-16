@@ -273,7 +273,7 @@ class GeminiOnlyForFinalTests(unittest.TestCase):
         from pvi import produce as P, voices
         s = json.load(open("tests/fixtures/short_script.json"))
         n = len(__import__("pvi.script", fromlist=["x"]).all_lines(s))
-        fake = voices.VoiceResult([Path("x")] * n, [6.0] * n, ["kokoro"] * n, [])
+        fake = voices.VoiceResult([Path("x")] * n, [9.0] * n, ["kokoro"] * n, [])   # far too long even at the real Gemini pace
         with tempfile.TemporaryDirectory() as d, mock.patch.object(voices, "synthesize", return_value=fake), \
                 mock.patch.object(P, "draw_scenes") as draw:
             r = P.produce(s, Path(d), P.Options(voice_engine="kokoro", draw_scenes=True), log=lambda m: None)

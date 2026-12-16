@@ -27,9 +27,11 @@ class Options:
     voice_cache: Optional[Path] = None # Gemini lines already bought are reused
 
 
-# Gemini reads slower than Kokoro: measured 1.58x on Episode 1 (before the brisk-pace prompt). Used to predict the
-# final length from a free preview, so a too-long story goes back to the writer before any Gemini call.
-GEMINI_PACE = 1.3   # real pace once the read-aloud instruction was removed (re-measure)
+# Gemini reads a little slower than Kokoro. Used to predict the final length from a free preview, so a too-long story
+# goes back to the writer before any Gemini call. Measured on the same scripts voiced both ways (Dec 2026):
+# digital arrest 66.5 s -> 72.2 s (x1.09), Instagram identity theft 63.7 s -> 70.2 s (x1.10). The old guess (1.3)
+# rejected scripts that fit.
+GEMINI_PACE = 1.10
 
 
 def seed_of(s: Dict[str, Any]) -> int:
